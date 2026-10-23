@@ -672,6 +672,65 @@ export default function EstimarPesoScreen() {
                         resultadoEstimacion.observacion
                       }
                     </Text>
+
+                    {resultadoEstimacion.trazabilidad && (
+                        <View
+                            style={
+                                styles.trazabilidad
+                            }
+                        >
+                            <Text
+                                style={
+                                    styles.trazabilidadTitulo
+                                }
+                            >
+                                Información de la tabla
+                            </Text>
+
+                            <Text
+                                style={
+                                    styles.trazabilidadTexto
+                                }
+                            >
+                                Estado:{' '}
+                                {
+                                    resultadoEstimacion
+                                        .trazabilidad.estado ===
+                                    'validada'
+                                        ? 'Validada'
+                                        : 'Pendiente de validación'
+                                    }
+                            </Text>
+
+                            <Text
+                                style={
+                                    styles.trazabilidadTexto
+                                }
+                            >
+                                Fuente:{' '}
+                                {
+                                    resultadoEstimacion
+                                        .trazabilidad.fuente ??
+                                    'No registrada'
+                                }
+                            </Text>
+
+                            <Text
+                                style={
+                                    styles.trazabilidadTexto
+                                }
+                            >
+                                Versión:{' '}
+                                {
+                                    resultadoEstimacion
+                                        .trazabilidad.version ??
+                                    'No registrada'
+                                }
+                            </Text>
+                        </View>
+                    )}
+
+
                   </>
                 )}
 
@@ -731,10 +790,31 @@ export default function EstimarPesoScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F5F7FA',
-  },
+
+    trazabilidad: {
+        marginTop: 14,
+        paddingTop: 12,
+        borderTopWidth: 1,
+        borderTopColor: '#E0E0E0',
+    },
+
+    trazabilidadTitulo: {
+        fontSize: 14,
+        fontWeight: '700',
+        marginBottom: 6,
+    },
+
+    trazabilidadTexto: {
+        fontSize: 12,
+        color: '#666666',
+        marginTop: 3,
+    },
+
+    
+    container: {
+        flex: 1,
+        backgroundColor: '#F5F7FA',
+    },
 
   contenido: {
     padding: 24,

@@ -35,10 +35,26 @@ describe(
         ).toBe('edad');
 
         expect(
-          resultado.observacion
-        ).toContain(
-          'tabla clínica'
+          resultado.trazabilidad
+        ).not.toBeNull();
+
+        expect(
+          resultado.trazabilidad?.metodo
+        ).toBe('edad');
+
+        expect(
+          resultado.trazabilidad?.estado
+        ).toBe(
+          'pendiente-validacion'
         );
+
+        expect(
+          resultado.trazabilidad?.fuente
+        ).toBeNull();
+
+        expect(
+          resultado.trazabilidad?.version
+        ).toBeNull();
       }
     );
 
@@ -47,7 +63,8 @@ describe(
       () => {
         const resultado =
           estimarPeso({
-            metodo: 'estatura-sexo',
+            metodo:
+              'estatura-sexo',
             estaturaCm: 104,
             sexo: 'masculino',
           });
@@ -67,9 +84,15 @@ describe(
         );
 
         expect(
-          resultado.observacion
-        ).toContain(
-          'tabla clínica'
+          resultado.trazabilidad?.metodo
+        ).toBe(
+          'estatura-sexo'
+        );
+
+        expect(
+          resultado.trazabilidad?.estado
+        ).toBe(
+          'pendiente-validacion'
         );
       }
     );
@@ -79,7 +102,8 @@ describe(
       () => {
         const resultado =
           estimarPeso({
-            metodo: 'estatura-sexo',
+            metodo:
+              'estatura-sexo',
             estaturaCm: 130,
             sexo: 'femenino',
           });
