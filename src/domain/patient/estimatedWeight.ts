@@ -25,12 +25,56 @@ export type EstadoEstimacionPeso =
   | 'calculado';
 
 // --------------------------------------------------
+// LÍMITE DE EDAD PARA ESTIMACIÓN PEDIÁTRICA
+// --------------------------------------------------
+
+export const EDAD_MAXIMA_ESTIMACION_ANIOS = 17;
+
+export const EDAD_MAXIMA_ESTIMACION_MESES = 11;
+
+// --------------------------------------------------
+// VALIDAR EDAD PARA ESTIMACIÓN
+// --------------------------------------------------
+
+export function edadDentroDeRangoEstimacion(
+  edadAnios: number,
+  edadMeses: number
+): boolean {
+
+  // No se permiten edades negativas.
+  if (
+    edadAnios < 0 ||
+    edadMeses < 0
+  ) {
+    return false;
+  }
+
+  // Los meses deben estar entre 0 y 11.
+  if (edadMeses > 11) {
+    return false;
+  }
+
+  // Desde 18 años queda fuera
+  // del rango pediátrico definido.
+  if (
+    edadAnios >
+    EDAD_MAXIMA_ESTIMACION_ANIOS
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+// --------------------------------------------------
 // DATOS PARA ESTIMACIÓN POR EDAD
 // --------------------------------------------------
 
 export interface DatosEstimacionPorEdad {
   metodo: 'edad';
+
   edadAnios: number;
+
   edadMeses: number;
 }
 
@@ -38,9 +82,19 @@ export interface DatosEstimacionPorEdad {
 // DATOS PARA ESTIMACIÓN POR ESTATURA + SEXO
 // --------------------------------------------------
 
+// Ahora este método también recibe la edad.
+// De esta forma podemos aplicar el mismo límite
+// pediátrico a ambos métodos.
+
 export interface DatosEstimacionPorEstatura {
   metodo: 'estatura-sexo';
+
+  edadAnios: number;
+
+  edadMeses: number;
+
   estaturaCm: number;
+
   sexo: SexoPaciente;
 }
 
@@ -83,8 +137,31 @@ export function estimarPeso(
   // ------------------------------------------------
 
   if (datos.metodo === 'edad') {
+
     const metadata =
       obtenerMetadataTabla('edad');
+
+    // Validamos primero la edad.
+    if (
+      !edadDentroDeRangoEstimacion(
+        datos.edadAnios,
+        datos.edadMeses
+      )
+    ) {
+      return {
+        estado: 'pendiente',
+
+        pesoKg: null,
+
+        metodo: 'edad',
+
+        observacion:
+          'La estimación de peso está disponible solamente para pacientes desde 0 años hasta 17 años y 11 meses.',
+
+        trazabilidad:
+          metadata,
+      };
+    }
 
     // Convertimos toda la edad a meses.
     //
@@ -92,6 +169,7 @@ export function estimarPeso(
     // 4 años y 6 meses
     // = 4 × 12 + 6
     // = 54 meses
+
     const edadTotalMeses =
       datos.edadAnios * 12 +
       datos.edadMeses;
@@ -102,8 +180,9 @@ export function estimarPeso(
       );
 
     // Si todavía no existe una tabla
-    // clínica validada o no existe un
-    // registro para esa edad.
+    // validada o no existe un registro
+    // para esa edad.
+
     if (peso === null) {
       return {
         estado: 'pendiente',
@@ -120,8 +199,8 @@ export function estimarPeso(
       };
     }
 
-    // Si en el futuro encontramos un
-    // valor válido en la tabla.
+    // Si encontramos un peso válido.
+
     return {
       estado: 'calculado',
 
@@ -146,6 +225,31 @@ export function estimarPeso(
       'estatura-sexo'
     );
 
+  // También validamos la edad antes
+  // de utilizar estatura + sexo.
+
+  if (
+    !edadDentroDeRangoEstimacion(
+      datos.edadAnios,
+      datos.edadMeses
+    )
+  ) {
+    return {
+      estado: 'pendiente',
+
+      pesoKg: null,
+
+      metodo:
+        'estatura-sexo',
+
+      observacion:
+        'La estimación de peso está disponible solamente para pacientes desde 0 años hasta 17 años y 11 meses.',
+
+      trazabilidad:
+        metadata,
+    };
+  }
+
   const peso =
     buscarPesoPorEstaturaSexo(
       datos.estaturaCm,
@@ -154,6 +258,7 @@ export function estimarPeso(
 
   // Tabla todavía no validada o
   // estatura no encontrada.
+
   if (peso === null) {
     return {
       estado: 'pendiente',
@@ -173,6 +278,7 @@ export function estimarPeso(
 
   // Cuando exista un valor válido
   // en la tabla.
+
   return {
     estado: 'calculado',
 

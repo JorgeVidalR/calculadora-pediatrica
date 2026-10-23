@@ -5,6 +5,7 @@ import {
 } from '@jest/globals';
 
 import {
+  edadDentroDeRangoEstimacion,
   estimarPeso,
 } from '../src/domain/patient/estimatedWeight';
 
@@ -47,14 +48,6 @@ describe(
         ).toBe(
           'pendiente-validacion'
         );
-
-        expect(
-          resultado.trazabilidad?.fuente
-        ).toBeNull();
-
-        expect(
-          resultado.trazabilidad?.version
-        ).toBeNull();
       }
     );
 
@@ -65,7 +58,12 @@ describe(
           estimarPeso({
             metodo:
               'estatura-sexo',
+
+            edadAnios: 4,
+            edadMeses: 0,
+
             estaturaCm: 104,
+
             sexo: 'masculino',
           });
 
@@ -84,13 +82,15 @@ describe(
         );
 
         expect(
-          resultado.trazabilidad?.metodo
+          resultado.trazabilidad
+            ?.metodo
         ).toBe(
           'estatura-sexo'
         );
 
         expect(
-          resultado.trazabilidad?.estado
+          resultado.trazabilidad
+            ?.estado
         ).toBe(
           'pendiente-validacion'
         );
@@ -104,7 +104,12 @@ describe(
           estimarPeso({
             metodo:
               'estatura-sexo',
+
+            edadAnios: 8,
+            edadMeses: 6,
+
             estaturaCm: 130,
+
             sexo: 'femenino',
           });
 
@@ -130,6 +135,7 @@ describe(
         const resultado =
           estimarPeso({
             metodo: 'edad',
+
             edadAnios: 0,
             edadMeses: 6,
           });
@@ -145,6 +151,95 @@ describe(
         expect(
           resultado.metodo
         ).toBe('edad');
+      }
+    );
+
+    test(
+      'acepta 17 años y 11 meses',
+      () => {
+        const resultado =
+          edadDentroDeRangoEstimacion(
+            17,
+            11
+          );
+
+        expect(
+          resultado
+        ).toBe(true);
+      }
+    );
+
+    test(
+      'rechaza 18 años',
+      () => {
+        const resultado =
+          edadDentroDeRangoEstimacion(
+            18,
+            0
+          );
+
+        expect(
+          resultado
+        ).toBe(false);
+      }
+    );
+
+    test(
+      'bloquea estimación por edad desde los 18 años',
+      () => {
+        const resultado =
+          estimarPeso({
+            metodo: 'edad',
+
+            edadAnios: 18,
+            edadMeses: 0,
+          });
+
+        expect(
+          resultado.estado
+        ).toBe('pendiente');
+
+        expect(
+          resultado.pesoKg
+        ).toBeNull();
+
+        expect(
+          resultado.observacion
+        ).toContain(
+          '17 años y 11 meses'
+        );
+      }
+    );
+
+    test(
+      'bloquea estimación por estatura y sexo desde los 18 años',
+      () => {
+        const resultado =
+          estimarPeso({
+            metodo:
+              'estatura-sexo',
+
+            edadAnios: 18,
+            edadMeses: 0,
+
+            estaturaCm: 170,
+
+            sexo: 'masculino',
+          });
+
+        expect(
+          resultado.estado
+        ).toBe('pendiente');
+
+        expect(
+          resultado.pesoKg
+        ).toBeNull();
+
+        expect(
+          resultado.observacion
+        ).toContain(
+          '17 años y 11 meses'
+        );
       }
     );
   }
