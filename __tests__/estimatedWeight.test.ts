@@ -13,7 +13,7 @@ describe(
   () => {
 
     test(
-      'el método por edad permanece pendiente mientras no existan tablas clínicas',
+      'el método por edad permanece pendiente mientras no exista tabla clínica',
       () => {
         const resultado =
           estimarPeso({
@@ -32,23 +32,22 @@ describe(
 
         expect(
           resultado.metodo
-        ).toBeNull();
+        ).toBe('edad');
 
         expect(
           resultado.observacion
         ).toContain(
-          'Pendiente'
+          'tabla clínica'
         );
       }
     );
 
     test(
-      'el método por estatura y sexo permanece pendiente',
+      'el método por estatura y sexo permanece pendiente mientras no exista tabla clínica',
       () => {
         const resultado =
           estimarPeso({
-            metodo:
-              'estatura-sexo',
+            metodo: 'estatura-sexo',
             estaturaCm: 104,
             sexo: 'masculino',
           });
@@ -60,6 +59,18 @@ describe(
         expect(
           resultado.pesoKg
         ).toBeNull();
+
+        expect(
+          resultado.metodo
+        ).toBe(
+          'estatura-sexo'
+        );
+
+        expect(
+          resultado.observacion
+        ).toContain(
+          'tabla clínica'
+        );
       }
     );
 
@@ -68,8 +79,7 @@ describe(
       () => {
         const resultado =
           estimarPeso({
-            metodo:
-              'estatura-sexo',
+            metodo: 'estatura-sexo',
             estaturaCm: 130,
             sexo: 'femenino',
           });
@@ -81,6 +91,12 @@ describe(
         expect(
           resultado.pesoKg
         ).toBeNull();
+
+        expect(
+          resultado.metodo
+        ).toBe(
+          'estatura-sexo'
+        );
       }
     );
 
@@ -101,6 +117,10 @@ describe(
         expect(
           resultado.pesoKg
         ).toBeNull();
+
+        expect(
+          resultado.metodo
+        ).toBe('edad');
       }
     );
   }

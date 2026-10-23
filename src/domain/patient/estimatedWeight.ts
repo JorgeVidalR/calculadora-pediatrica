@@ -1,3 +1,9 @@
+import {
+  buscarPesoPorEdad,
+  buscarPesoPorEstaturaSexo,
+} from './clinicalWeightTables';
+
+
 export type SexoPaciente =
   | 'femenino'
   | 'masculino';
@@ -36,13 +42,64 @@ export interface ResultadoEstimacionPeso {
 export function estimarPeso(
   datos: DatosEstimacionPeso
 ): ResultadoEstimacionPeso {
-  void datos;
+  // -----------------------------------
+  // MÉTODO POR EDAD
+  // -----------------------------------
+
+  if (datos.metodo === 'edad') {
+    const edadTotalMeses =
+      datos.edadAnios * 12 +
+      datos.edadMeses;
+
+    const peso =
+      buscarPesoPorEdad(
+        edadTotalMeses
+      );
+
+    if (peso === null) {
+      return {
+        estado: 'pendiente',
+        pesoKg: null,
+        metodo: 'edad',
+        observacion:
+          'No existe todavía una tabla clínica validada para estimación de peso según edad.',
+      };
+    }
+
+    return {
+      estado: 'calculado',
+      pesoKg: peso,
+      metodo: 'edad',
+      observacion:
+        'Peso estimado utilizando tabla clínica validada según edad.',
+    };
+  }
+
+  // -----------------------------------
+  // MÉTODO ESTATURA + SEXO
+  // -----------------------------------
+
+  const peso =
+    buscarPesoPorEstaturaSexo(
+      datos.estaturaCm,
+      datos.sexo
+    );
+
+  if (peso === null) {
+    return {
+      estado: 'pendiente',
+      pesoKg: null,
+      metodo: 'estatura-sexo',
+      observacion:
+        'No existe todavía una tabla clínica validada para estimación según estatura y sexo.',
+    };
+  }
 
   return {
-    estado: 'pendiente',
-    pesoKg: null,
-    metodo: null,
+    estado: 'calculado',
+    pesoKg: peso,
+    metodo: 'estatura-sexo',
     observacion:
-      'Pendiente de incorporar tablas clínicas validadas para estimación de peso.',
+      'Peso estimado utilizando tabla clínica validada según estatura y sexo.',
   };
 }
