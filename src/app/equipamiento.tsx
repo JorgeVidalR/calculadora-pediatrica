@@ -11,12 +11,28 @@ import {
 
 import { obtenerEquipamiento } from '../domain/equipment/equipment';
 
+import PesoPacienteBanner from '@/components/PesoPacienteBanner';
+
+import type {
+  OrigenPeso,
+} from '@/domain/patient/weightOrigin';
+
 export default function EquipamientoScreen() {
-  const parametros = useLocalSearchParams();
+
+  const parametros =
+    useLocalSearchParams<{
+      peso: string;
+      origenPeso?: OrigenPeso;
+    }>();
 
   const peso = Number(parametros.peso);
 
-  const equipamiento = obtenerEquipamiento(peso);
+  const origenPeso: OrigenPeso =
+    parametros.origenPeso ?? 'medido';
+
+  const equipamiento =
+    obtenerEquipamiento(peso);
+ 
 
   return (
     <SafeAreaView style={styles.container}>
@@ -26,15 +42,10 @@ export default function EquipamientoScreen() {
           Equipamiento
         </Text>
 
-        <View style={styles.pesoContainer}>
-          <Text style={styles.pesoLabel}>
-            Peso del paciente
-          </Text>
-
-          <Text style={styles.peso}>
-            {peso} kg
-          </Text>
-        </View>
+        <PesoPacienteBanner
+          pesoKg={peso}
+          origenPeso={origenPeso}
+        />
 
         {!equipamiento ? (
           <View style={styles.advertencia}>
@@ -142,24 +153,6 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '700',
     marginBottom: 24,
-  },
-
-  pesoContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 18,
-    marginBottom: 16,
-  },
-
-  pesoLabel: {
-    fontSize: 14,
-    color: '#666666',
-  },
-
-  peso: {
-    fontSize: 28,
-    fontWeight: '700',
-    marginTop: 4,
   },
 
   referencia: {

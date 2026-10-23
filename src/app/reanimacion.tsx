@@ -11,10 +11,19 @@ import {
     View,
 } from 'react-native';
 
+import type {
+  OrigenPeso,
+} from '../domain/patient/weightOrigin';
+
 export default function ReanimacionScreen() {
-  const parametros = useLocalSearchParams();
+
+  const parametros = useLocalSearchParams<{ peso: string; origenPeso?: OrigenPeso;}>();
 
   const peso = Number(parametros.peso);
+
+  const origenPeso: OrigenPeso = parametros.origenPeso ?? 'medido';
+
+  const pesoEsEstimado = origenPeso === 'estimado';
 
   const adrenalina = calcularAdrenalina(peso);
 
@@ -38,6 +47,33 @@ export default function ReanimacionScreen() {
           <Text style={styles.peso}>
             {peso} kg
           </Text>
+
+          {pesoEsEstimado && (
+            <View
+              style={
+                styles.advertenciaPesoEstimado
+              }
+            >
+              <Text
+                style={
+                  styles.advertenciaPesoTitulo
+                }
+              >
+                ⚠ PESO ESTIMADO
+              </Text>
+
+              <Text
+                style={
+                  styles.advertenciaPesoTexto
+                }
+              >
+                Los cálculos de esta pantalla
+                utilizan un peso estimado y no
+                un peso medido directamente.
+              </Text>
+           </View>
+          )}
+
         </View>
 
         <Text style={styles.seccionTitulo}>
@@ -170,11 +206,12 @@ export default function ReanimacionScreen() {
               pathname: '/equipamiento',
               params: {
                 peso: peso.toString(),
+                origenPeso: origenPeso,
               },
             })
           }
         >
-  <       Text style={styles.textoEquipamiento}>
+          <Text style={styles.textoEquipamiento}>
             VER EQUIPAMIENTO COMPLETO
           </Text>
         </Pressable>
@@ -186,6 +223,7 @@ export default function ReanimacionScreen() {
               pathname: '/medicamentos',
               params: {
                 peso: peso.toString(),
+                origenPeso: origenPeso,
               },
             })
           }
@@ -202,6 +240,7 @@ export default function ReanimacionScreen() {
               pathname: '/infusiones',
               params: {
                 peso: peso.toString(),
+                origenPeso: origenPeso,
               },
             })
           }
@@ -228,6 +267,25 @@ export default function ReanimacionScreen() {
 }
 
 const styles = StyleSheet.create({
+
+  advertenciaPesoEstimado: {
+    backgroundColor: '#FFF3CD',
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 14,
+  },
+
+  advertenciaPesoTitulo: {
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: 5,
+  },
+
+  advertenciaPesoTexto: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#555555',
+  },
 
   botonInfusiones: {
     marginTop: 12,

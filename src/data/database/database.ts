@@ -42,4 +42,28 @@ export async function inicializarBaseDeDatos(
     );
 
   `);
+  await asegurarColumnaOrigenPeso(db);
+}
+
+async function asegurarColumnaOrigenPeso(
+  db: SQLiteDatabase
+) {
+  const columnas = await db.getAllAsync<{
+    name: string;
+  }>(
+    'PRAGMA table_info(consultas_recientes)'
+  );
+
+  const existeOrigenPeso = columnas.some(
+    (columna) =>
+      columna.name === 'origen_peso'
+  );
+
+  if (!existeOrigenPeso) {
+    await db.execAsync(`
+      ALTER TABLE consultas_recientes
+      ADD COLUMN origen_peso TEXT NOT NULL
+      DEFAULT 'medido';
+    `);
+  }
 }

@@ -69,7 +69,8 @@ export default function InicioScreen() {
       // Guarda la consulta en SQLite.
       await guardarConsulta(
         db,
-        pesoNumero
+        pesoNumero,
+        'medido'  
       );
 
       // Actualiza la lista de consultas recientes.
@@ -86,6 +87,7 @@ export default function InicioScreen() {
       pathname: '/reanimacion',
       params: {
         peso: pesoNumero.toString(),
+        origenPeso: 'medido',
       },
     });
   };
@@ -95,12 +97,13 @@ export default function InicioScreen() {
   // --------------------------------------------------------
 
   const abrirConsultaHistorial = (
-    pesoNumero: number
+    consulta: ConsultaReciente
   ) => {
     router.push({
       pathname: '/reanimacion',
       params: {
-        peso: pesoNumero.toString(),
+        peso: consulta.pesoKg.toString(),
+        origenPeso: consulta.origenPeso,
       },
     });
   };
@@ -228,6 +231,18 @@ export default function InicioScreen() {
             CONTINUAR
           </Text>
         </Pressable>
+        <Pressable
+          style={styles.botonPesoDesconocido}
+          onPress={() =>
+            router.push('/estimar-peso')
+          }
+        >
+          <Text
+            style={styles.textoPesoDesconocido}
+          >
+            NO CONOZCO EL PESO
+          </Text>
+        </Pressable>
 
         {/* HISTORIAL */}
 
@@ -269,7 +284,7 @@ export default function InicioScreen() {
                   style={styles.consulta}
                   onPress={() =>
                     abrirConsultaHistorial(
-                      consulta.pesoKg
+                      consulta
                     )
                   }
                 >
@@ -284,6 +299,20 @@ export default function InicioScreen() {
                       }
                     >
                       {consulta.pesoKg} kg
+                    </Text>
+
+                    <Text
+                      style={
+                        consulta.origenPeso ===
+                        'estimado'
+                          ? styles.consultaOrigenEstimado
+                          : styles.consultaOrigen
+                      }
+                    >
+                      {consulta.origenPeso ===
+                        'estimado'
+                          ? '⚠ Peso estimado'
+                          : 'Peso medido'}
                     </Text>
 
                     <Text
@@ -319,6 +348,22 @@ export default function InicioScreen() {
 // --------------------------------------------------------
 
 const styles = StyleSheet.create({
+
+  botonPesoDesconocido: {
+    marginTop: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#1565C0',
+    borderRadius: 12,
+    paddingVertical: 15,
+  },
+
+  textoPesoDesconocido: {
+    color: '#1565C0',
+    textAlign: 'center',
+    fontWeight: '700',
+    fontSize: 16,
+  },
 
   botonBorrarHistorial: {
     alignSelf: 'flex-start',
@@ -429,6 +474,19 @@ const styles = StyleSheet.create({
   consultaPeso: {
     fontSize: 19,
     fontWeight: '700',
+  },
+
+  consultaOrigen: {
+    fontSize: 12,
+    color: '#666666',
+    marginTop: 3,
+  },
+
+  consultaOrigenEstimado: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#8A6500',
+    marginTop: 3,
   },
 
   consultaFecha: {

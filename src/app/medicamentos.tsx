@@ -13,10 +13,26 @@ import {
 
 import { calcularMedicamentos } from '../domain/medications/medicationRules';
 
-export default function MedicamentosScreen() {
-  const parametros = useLocalSearchParams();
+import PesoPacienteBanner from '@/components/PesoPacienteBanner';
 
-  const peso = Number(parametros.peso);
+import type {
+  OrigenPeso,
+} from '@/domain/patient/weightOrigin';
+
+export default function MedicamentosScreen() {
+  const parametros =
+  useLocalSearchParams<{
+    peso: string;
+    origenPeso?: OrigenPeso;
+  }>();
+
+  const peso = Number(
+    parametros.peso
+  );
+
+  const origenPeso: OrigenPeso =
+    parametros.origenPeso ??
+    'medido';
 
   const [busqueda, setBusqueda] = useState('');
 
@@ -37,9 +53,10 @@ export default function MedicamentosScreen() {
           Medicamentos
         </Text>
 
-        <Text style={styles.peso}>
-          Peso: {peso} kg
-        </Text>
+        <PesoPacienteBanner
+          pesoKg={peso}
+          origenPeso={origenPeso}
+        />
 
         <TextInput
           style={styles.buscador}
@@ -132,11 +149,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  peso: {
-    fontSize: 18,
-    marginTop: 8,
-    marginBottom: 20,
-  },
+ 
 
   buscador: {
     backgroundColor: '#FFFFFF',

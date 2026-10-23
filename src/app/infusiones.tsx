@@ -20,13 +20,26 @@ import {
   ResultadoInfusion,
 } from '../domain/infusions/infusionRules';
 
+import PesoPacienteBanner from '@/components/PesoPacienteBanner';
+
+import type {
+  OrigenPeso,
+} from '@/domain/patient/weightOrigin';
+
 export default function InfusionesScreen() {
   const parametros =
-    useLocalSearchParams();
+    useLocalSearchParams<{
+      peso: string;
+      origenPeso?: OrigenPeso;
+    }>();
 
   const peso = Number(
     parametros.peso
   );
+
+  const origenPeso: OrigenPeso =
+    parametros.origenPeso ??
+    'medido';
 
   const [busqueda, setBusqueda] =
     useState('');
@@ -58,19 +71,10 @@ export default function InfusionesScreen() {
           Infusiones continuas
         </Text>
 
-        <View
-          style={styles.pesoContainer}
-        >
-          <Text
-            style={styles.pesoLabel}
-          >
-            Peso del paciente
-          </Text>
-
-          <Text style={styles.peso}>
-            {peso} kg
-          </Text>
-        </View>
+        <PesoPacienteBanner
+          pesoKg={peso}
+          origenPeso={origenPeso}
+        />
 
         <TextInput
           style={styles.buscador}
@@ -357,24 +361,6 @@ const styles =
       fontSize: 28,
       fontWeight: '700',
       marginBottom: 20,
-    },
-
-    pesoContainer: {
-      backgroundColor: '#FFFFFF',
-      borderRadius: 14,
-      padding: 18,
-      marginBottom: 18,
-    },
-
-    pesoLabel: {
-      fontSize: 14,
-      color: '#666666',
-    },
-
-    peso: {
-      fontSize: 30,
-      fontWeight: '700',
-      marginTop: 4,
     },
 
     buscador: {

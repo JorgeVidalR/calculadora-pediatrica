@@ -1,34 +1,48 @@
-import {
-  type SQLiteDatabase,
+import type {
+  SQLiteDatabase,
 } from 'expo-sqlite';
+
+import type {
+  OrigenPeso,
+} from '../../domain/patient/weightOrigin';
 
 export interface ConsultaReciente {
   id: number;
   pesoKg: number;
   fecha: string;
+  origenPeso: OrigenPeso;
+}
+
+interface ConsultaRecienteDB {
+  id: number;
+  peso_kg: number;
+  fecha: string;
+  origen_peso: string | null;
 }
 
 export async function guardarConsulta(
   db: SQLiteDatabase,
-  pesoKg: number
+  pesoKg: number,
+  origenPeso: OrigenPeso = 'medido'
 ): Promise<void> {
   const fecha =
     new Date().toISOString();
 
   await db.runAsync(
     `
-    INSERT INTO consultas_recientes (
-      peso_kg,
-      fecha
-    )
-    VALUES (?, ?)
+      INSERT INTO consultas_recientes
+      (
+        peso_kg,
+        fecha,
+        origen_peso
+      )
+      VALUES (?, ?, ?)
     `,
     pesoKg,
-    fecha
+    fecha,
+    origenPeso
   );
 
-  // Elimina todo lo que no esté
-  // dentro de las últimas 10 consultas.
   await db.runAsync(`
     DELETE FROM consultas_recientes
     WHERE id NOT IN (
@@ -43,34 +57,38 @@ export async function guardarConsulta(
 export async function obtenerUltimasConsultas(
   db: SQLiteDatabase
 ): Promise<ConsultaReciente[]> {
-  const resultados =
-    await db.getAllAsync<{
-      id: number;
-      peso_kg: number;
-      fecha: string;
-    }>(`
-      SELECT
-        id,
-        peso_kg,
-        fecha
-      FROM consultas_recientes
-      ORDER BY id DESC
-      LIMIT 10
-    `);
+  const filas =
+    await db.getAllAsync<ConsultaRecienteDB>(
+      `
+        SELECT
+          id,
+          peso_kg,
+          fecha,
+          origen_peso
+        FROM consultas_recientes
+        ORDER BY id DESC
+        LIMIT 10
+      `
+    );
 
-  return resultados.map(
-    (fila) => ({
-      id: fila.id,
-      pesoKg: fila.peso_kg,
-      fecha: fila.fecha,
-    })
-  );
+  return filas.map((fila) => ({
+    id: fila.id,
+
+    pesoKg: fila.peso_kg,
+
+    fecha: fila.fecha,
+
+    origenPeso:
+      fila.origen_peso === 'estimado'
+        ? 'estimado'
+        : 'medido',
+  }));
 }
 
 export async function eliminarHistorial(
   db: SQLiteDatabase
 ): Promise<void> {
-  await db.runAsync(`
-    DELETE FROM consultas_recientes
-  `);
+  await db.runAsync(
+    'DELETE FROM consultas_recientes'
+  );
 }
