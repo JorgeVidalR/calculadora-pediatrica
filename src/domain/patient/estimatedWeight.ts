@@ -1,61 +1,69 @@
 import {
-  buscarPesoPorEdad,
-  buscarPesoPorEstaturaSexo,
-  obtenerMetadataTabla,
+  buscarImcOMSporEdad,
+  buscarPesoOMSporEstatura,
+  buscarPesoOMSporLongitud,
+  calcularPesoDesdeImc,
+  obtenerMetadataOMS,
+  redondearPesoKg,
 } from './clinicalWeightTables';
 
 import type {
-  MetadataTablaClinica,
+  MetadataReferenciaOMS,
 } from './clinicalWeightTables';
 
-// --------------------------------------------------
+// ==================================================
 // TIPOS GENERALES
-// --------------------------------------------------
+// ==================================================
 
 export type SexoPaciente =
   | 'femenino'
   | 'masculino';
 
 export type MetodoEstimacionPeso =
-  | 'edad'
-  | 'estatura-sexo';
+  'oms-referencia';
 
 export type EstadoEstimacionPeso =
   | 'pendiente'
   | 'calculado';
 
-// --------------------------------------------------
-// LÍMITE DE EDAD PARA ESTIMACIÓN PEDIÁTRICA
-// --------------------------------------------------
+export type MetodoReferenciaOMS =
+  | 'peso-longitud'
+  | 'peso-estatura'
+  | 'imc-edad';
 
-export const EDAD_MAXIMA_ESTIMACION_ANIOS = 17;
+// ==================================================
+// LÍMITE PEDIÁTRICO
+// ==================================================
 
-export const EDAD_MAXIMA_ESTIMACION_MESES = 11;
+export const EDAD_MAXIMA_ESTIMACION_ANIOS =
+  17;
 
-// --------------------------------------------------
-// VALIDAR EDAD PARA ESTIMACIÓN
-// --------------------------------------------------
+export const EDAD_MAXIMA_ESTIMACION_MESES =
+  11;
+
+// ==================================================
+// VALIDAR EDAD
+// ==================================================
 
 export function edadDentroDeRangoEstimacion(
   edadAnios: number,
   edadMeses: number
 ): boolean {
-
-  // No se permiten edades negativas.
   if (
-    edadAnios < 0 ||
-    edadMeses < 0
+    !Number.isInteger(edadAnios) ||
+    !Number.isInteger(edadMeses)
   ) {
     return false;
   }
 
-  // Los meses deben estar entre 0 y 11.
-  if (edadMeses > 11) {
+  if (
+    edadAnios < 0 ||
+    edadMeses < 0 ||
+    edadMeses > 11
+  ) {
     return false;
   }
 
-  // Desde 18 años queda fuera
-  // del rango pediátrico definido.
   if (
     edadAnios >
     EDAD_MAXIMA_ESTIMACION_ANIOS
@@ -66,167 +74,120 @@ export function edadDentroDeRangoEstimacion(
   return true;
 }
 
-// --------------------------------------------------
-// DATOS PARA ESTIMACIÓN POR EDAD
-// --------------------------------------------------
+// ==================================================
+// CONVERTIR EDAD A MESES
+// ==================================================
 
-export interface DatosEstimacionPorEdad {
-  metodo: 'edad';
-
-  edadAnios: number;
-
-  edadMeses: number;
+export function convertirEdadAMeses(
+  edadAnios: number,
+  edadMeses: number
+): number {
+  return (
+    edadAnios * 12 +
+    edadMeses
+  );
 }
 
-// --------------------------------------------------
-// DATOS PARA ESTIMACIÓN POR ESTATURA + SEXO
-// --------------------------------------------------
+// ==================================================
+// SELECCIONAR REFERENCIA OMS
+// ==================================================
 
-// Ahora este método también recibe la edad.
-// De esta forma podemos aplicar el mismo límite
-// pediátrico a ambos métodos.
+export function obtenerMetodoReferenciaOMS(
+  edadAnios: number,
+  edadMeses: number
+): MetodoReferenciaOMS | null {
+  if (
+    !edadDentroDeRangoEstimacion(
+      edadAnios,
+      edadMeses
+    )
+  ) {
+    return null;
+  }
 
-export interface DatosEstimacionPorEstatura {
-  metodo: 'estatura-sexo';
+  const edadTotalMeses =
+    convertirEdadAMeses(
+      edadAnios,
+      edadMeses
+    );
 
-  edadAnios: number;
+  // 0 a 23 meses:
+  // peso según longitud.
+  if (
+    edadTotalMeses <= 23
+  ) {
+    return 'peso-longitud';
+  }
 
-  edadMeses: number;
+  // 24 a 60 meses:
+  // peso según estatura.
+  if (
+    edadTotalMeses <= 60
+  ) {
+    return 'peso-estatura';
+  }
 
-  estaturaCm: number;
-
-  sexo: SexoPaciente;
+  // 61 a 215 meses:
+  // IMC según edad.
+  return 'imc-edad';
 }
 
-// --------------------------------------------------
-// UNIÓN DE AMBOS MÉTODOS
-// --------------------------------------------------
+// ==================================================
+// DATOS DE ENTRADA
+// ==================================================
 
-export type DatosEstimacionPeso =
-  | DatosEstimacionPorEdad
-  | DatosEstimacionPorEstatura;
+export interface DatosEstimacionPeso {
+  metodo:
+    'oms-referencia';
 
-// --------------------------------------------------
-// RESULTADO DE LA ESTIMACIÓN
-// --------------------------------------------------
+  edadAnios:
+    number;
+
+  edadMeses:
+    number;
+
+  estaturaCm:
+    number;
+
+  sexo:
+    SexoPaciente;
+}
+
+// ==================================================
+// RESULTADO
+// ==================================================
 
 export interface ResultadoEstimacionPeso {
-  estado: EstadoEstimacionPeso;
+  estado:
+    EstadoEstimacionPeso;
 
-  pesoKg: number | null;
+  pesoKg:
+    number | null;
 
   metodo:
-    MetodoEstimacionPeso | null;
+    MetodoEstimacionPeso;
 
-  observacion: string;
+  metodoReferenciaOMS:
+    MetodoReferenciaOMS | null;
 
-  trazabilidad:
-    MetadataTablaClinica | null;
+  observacion:
+    string;
+
+  referenciaOMS:
+    MetadataReferenciaOMS | null;
 }
 
-// --------------------------------------------------
-// FUNCIÓN PRINCIPAL DE ESTIMACIÓN
-// --------------------------------------------------
+// ==================================================
+// FUNCIÓN PRINCIPAL
+// ==================================================
 
 export function estimarPeso(
   datos: DatosEstimacionPeso
 ): ResultadoEstimacionPeso {
 
   // ------------------------------------------------
-  // MÉTODO 1: PESO SEGÚN EDAD
+  // VALIDAR EDAD
   // ------------------------------------------------
-
-  if (datos.metodo === 'edad') {
-
-    const metadata =
-      obtenerMetadataTabla('edad');
-
-    // Validamos primero la edad.
-    if (
-      !edadDentroDeRangoEstimacion(
-        datos.edadAnios,
-        datos.edadMeses
-      )
-    ) {
-      return {
-        estado: 'pendiente',
-
-        pesoKg: null,
-
-        metodo: 'edad',
-
-        observacion:
-          'La estimación de peso está disponible solamente para pacientes desde 0 años hasta 17 años y 11 meses.',
-
-        trazabilidad:
-          metadata,
-      };
-    }
-
-    // Convertimos toda la edad a meses.
-    //
-    // Ejemplo:
-    // 4 años y 6 meses
-    // = 4 × 12 + 6
-    // = 54 meses
-
-    const edadTotalMeses =
-      datos.edadAnios * 12 +
-      datos.edadMeses;
-
-    const peso =
-      buscarPesoPorEdad(
-        edadTotalMeses
-      );
-
-    // Si todavía no existe una tabla
-    // validada o no existe un registro
-    // para esa edad.
-
-    if (peso === null) {
-      return {
-        estado: 'pendiente',
-
-        pesoKg: null,
-
-        metodo: 'edad',
-
-        observacion:
-          metadata.observacion,
-
-        trazabilidad:
-          metadata,
-      };
-    }
-
-    // Si encontramos un peso válido.
-
-    return {
-      estado: 'calculado',
-
-      pesoKg: peso,
-
-      metodo: 'edad',
-
-      observacion:
-        'Peso estimado utilizando tabla clínica validada según edad.',
-
-      trazabilidad:
-        metadata,
-    };
-  }
-
-  // ------------------------------------------------
-  // MÉTODO 2: PESO SEGÚN ESTATURA + SEXO
-  // ------------------------------------------------
-
-  const metadata =
-    obtenerMetadataTabla(
-      'estatura-sexo'
-    );
-
-  // También validamos la edad antes
-  // de utilizar estatura + sexo.
 
   if (
     !edadDentroDeRangoEstimacion(
@@ -235,62 +196,290 @@ export function estimarPeso(
     )
   ) {
     return {
-      estado: 'pendiente',
+      estado:
+        'pendiente',
 
-      pesoKg: null,
+      pesoKg:
+        null,
 
       metodo:
-        'estatura-sexo',
+        'oms-referencia',
+
+      metodoReferenciaOMS:
+        null,
 
       observacion:
         'La estimación de peso está disponible solamente para pacientes desde 0 años hasta 17 años y 11 meses.',
 
-      trazabilidad:
+      referenciaOMS:
+        null,
+    };
+  }
+
+  // ------------------------------------------------
+  // VALIDAR LONGITUD / ESTATURA
+  // ------------------------------------------------
+
+  if (
+    !Number.isFinite(
+      datos.estaturaCm
+    ) ||
+    datos.estaturaCm <= 0
+  ) {
+    return {
+      estado:
+        'pendiente',
+
+      pesoKg:
+        null,
+
+      metodo:
+        'oms-referencia',
+
+      metodoReferenciaOMS:
+        null,
+
+      observacion:
+        'La longitud o estatura ingresada no es válida.',
+
+      referenciaOMS:
+        null,
+    };
+  }
+
+  // ------------------------------------------------
+  // EDAD TOTAL EN MESES
+  // ------------------------------------------------
+
+  const edadTotalMeses =
+    convertirEdadAMeses(
+      datos.edadAnios,
+      datos.edadMeses
+    );
+
+  // ------------------------------------------------
+  // DETERMINAR REFERENCIA
+  // ------------------------------------------------
+
+  const metodoReferencia =
+    obtenerMetodoReferenciaOMS(
+      datos.edadAnios,
+      datos.edadMeses
+    );
+
+  if (
+    metodoReferencia === null
+  ) {
+    return {
+      estado:
+        'pendiente',
+
+      pesoKg:
+        null,
+
+      metodo:
+        'oms-referencia',
+
+      metodoReferenciaOMS:
+        null,
+
+      observacion:
+        'No fue posible determinar la referencia OMS correspondiente.',
+
+      referenciaOMS:
+        null,
+    };
+  }
+
+  const metadata =
+    obtenerMetadataOMS(
+      metodoReferencia
+    );
+
+  // =================================================
+  // 0 A 23 MESES
+  // PESO PARA LONGITUD
+  // =================================================
+
+  if (
+    metodoReferencia ===
+    'peso-longitud'
+  ) {
+    const peso =
+      buscarPesoOMSporLongitud(
+        datos.estaturaCm,
+        datos.sexo
+      );
+
+    if (
+      peso === null
+    ) {
+      return {
+        estado:
+          'pendiente',
+
+        pesoKg:
+          null,
+
+        metodo:
+          'oms-referencia',
+
+        metodoReferenciaOMS:
+          'peso-longitud',
+
+        observacion:
+          'No existe un valor de referencia OMS para la longitud ingresada.',
+
+        referenciaOMS:
+          metadata,
+      };
+    }
+
+    return {
+      estado:
+        'calculado',
+
+      pesoKg:
+        redondearPesoKg(
+          peso
+        ),
+
+      metodo:
+        'oms-referencia',
+
+      metodoReferenciaOMS:
+        'peso-longitud',
+
+      observacion:
+        'Peso de referencia estimado utilizando la mediana OMS 2006 de peso para longitud.',
+
+      referenciaOMS:
         metadata,
     };
   }
 
-  const peso =
-    buscarPesoPorEstaturaSexo(
-      datos.estaturaCm,
+  // =================================================
+  // 24 A 60 MESES
+  // PESO PARA ESTATURA
+  // =================================================
+
+  if (
+    metodoReferencia ===
+    'peso-estatura'
+  ) {
+    const peso =
+      buscarPesoOMSporEstatura(
+        datos.estaturaCm,
+        datos.sexo
+      );
+
+    if (
+      peso === null
+    ) {
+      return {
+        estado:
+          'pendiente',
+
+        pesoKg:
+          null,
+
+        metodo:
+          'oms-referencia',
+
+        metodoReferenciaOMS:
+          'peso-estatura',
+
+        observacion:
+          'No existe un valor de referencia OMS para la estatura ingresada.',
+
+        referenciaOMS:
+          metadata,
+      };
+    }
+
+    return {
+      estado:
+        'calculado',
+
+      pesoKg:
+        redondearPesoKg(
+          peso
+        ),
+
+      metodo:
+        'oms-referencia',
+
+      metodoReferenciaOMS:
+        'peso-estatura',
+
+      observacion:
+        'Peso de referencia estimado utilizando la mediana OMS 2006 de peso para estatura.',
+
+      referenciaOMS:
+        metadata,
+    };
+  }
+
+  // =================================================
+  // 61 A 215 MESES
+  // IMC PARA EDAD
+  // =================================================
+
+  const imcMediana =
+    buscarImcOMSporEdad(
+      edadTotalMeses,
       datos.sexo
     );
 
-  // Tabla todavía no validada o
-  // estatura no encontrada.
-
-  if (peso === null) {
+  if (
+    imcMediana === null
+  ) {
     return {
-      estado: 'pendiente',
+      estado:
+        'pendiente',
 
-      pesoKg: null,
+      pesoKg:
+        null,
 
       metodo:
-        'estatura-sexo',
+        'oms-referencia',
+
+      metodoReferenciaOMS:
+        'imc-edad',
 
       observacion:
-        metadata.observacion,
+        'No existe un valor de referencia OMS de IMC para la edad ingresada.',
 
-      trazabilidad:
+      referenciaOMS:
         metadata,
     };
   }
 
-  // Cuando exista un valor válido
-  // en la tabla.
+  const pesoCalculado =
+    calcularPesoDesdeImc(
+      imcMediana,
+      datos.estaturaCm
+    );
 
   return {
-    estado: 'calculado',
+    estado:
+      'calculado',
 
-    pesoKg: peso,
+    pesoKg:
+      redondearPesoKg(
+        pesoCalculado
+      ),
 
     metodo:
-      'estatura-sexo',
+      'oms-referencia',
+
+    metodoReferenciaOMS:
+      'imc-edad',
 
     observacion:
-      'Peso estimado utilizando tabla clínica validada según estatura y sexo.',
+      'Peso de referencia estimado a partir de la mediana de IMC para la edad OMS 2007 y la estatura ingresada.',
 
-    trazabilidad:
+    referenciaOMS:
       metadata,
   };
 }

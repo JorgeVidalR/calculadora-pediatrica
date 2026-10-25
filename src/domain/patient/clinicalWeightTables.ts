@@ -1,165 +1,273 @@
+import {
+  WHO_IMC_EDAD,
+  WHO_PESO_ESTATURA,
+  WHO_PESO_LONGITUD,
+} from './whoReferenceData';
+
 import type {
-  MetodoEstimacionPeso,
+  MetodoReferenciaOMS,
   SexoPaciente,
 } from './estimatedWeight';
 
-// --------------------------------------------------
-// ESTADO Y METADATA DE TABLAS CLÍNICAS
-// --------------------------------------------------
+// ==================================================
+// ESTADO DE REFERENCIA
+// ==================================================
 
-export type EstadoTablaClinica =
-  | 'pendiente-validacion'
-  | 'validada';
+export type EstadoReferenciaOMS =
+  'disponible';
 
-export interface MetadataTablaClinica {
-  metodo: MetodoEstimacionPeso;
+// ==================================================
+// METADATA OMS
+// ==================================================
 
-  estado: EstadoTablaClinica;
+export interface MetadataReferenciaOMS {
+  metodo:
+    MetodoReferenciaOMS;
 
-  fuente: string | null;
+  estado:
+    EstadoReferenciaOMS;
 
-  version: string | null;
+  fuente:
+    string;
 
-  fechaValidacion: string | null;
+  version:
+    string;
 
-  responsableValidacion: string | null;
+  referencia:
+    string;
 
-  observacion: string;
+  observacion:
+    string;
 }
 
 // --------------------------------------------------
-// METADATA: PESO SEGÚN EDAD
+// OMS 2006 - PESO PARA LONGITUD
 // --------------------------------------------------
 
-export const METADATA_PESO_POR_EDAD:
-  MetadataTablaClinica = {
-    metodo: 'edad',
+export const METADATA_OMS_PESO_LONGITUD:
+  MetadataReferenciaOMS = {
+    metodo:
+      'peso-longitud',
 
-    estado: 'pendiente-validacion',
+    estado:
+      'disponible',
 
-    fuente: null,
+    fuente:
+      'World Health Organization (WHO)',
 
-    version: null,
+    version:
+      'WHO Child Growth Standards 2006',
 
-    fechaValidacion: null,
-
-    responsableValidacion: null,
+    referencia:
+      'Weight-for-length: Birth to 2 years',
 
     observacion:
-      'Pendiente de recibir y validar tabla clínica de peso ideal según edad.',
+      'Peso de referencia obtenido desde la mediana OMS 2006 de peso para longitud.',
   };
 
 // --------------------------------------------------
-// METADATA: PESO SEGÚN ESTATURA + SEXO
+// OMS 2006 - PESO PARA ESTATURA
 // --------------------------------------------------
 
-export const METADATA_PESO_POR_ESTATURA_SEXO:
-  MetadataTablaClinica = {
-    metodo: 'estatura-sexo',
+export const METADATA_OMS_PESO_ESTATURA:
+  MetadataReferenciaOMS = {
+    metodo:
+      'peso-estatura',
 
-    estado: 'pendiente-validacion',
+    estado:
+      'disponible',
 
-    fuente: null,
+    fuente:
+      'World Health Organization (WHO)',
 
-    version: null,
+    version:
+      'WHO Child Growth Standards 2006',
 
-    fechaValidacion: null,
-
-    responsableValidacion: null,
+    referencia:
+      'Weight-for-height: 2 to 5 years',
 
     observacion:
-      'Pendiente de recibir y validar tabla clínica de peso ideal según estatura y sexo.',
+      'Peso de referencia obtenido desde la mediana OMS 2006 de peso para estatura.',
   };
 
 // --------------------------------------------------
-// TABLA POR EDAD
+// OMS 2007 - IMC PARA EDAD
 // --------------------------------------------------
 
-export interface PesoPorEdad {
-  edadMeses: number;
-  pesoKg: number;
-}
+export const METADATA_OMS_IMC_EDAD:
+  MetadataReferenciaOMS = {
+    metodo:
+      'imc-edad',
 
-export const TABLA_PESO_POR_EDAD:
-  PesoPorEdad[] = [
-    // Se completará solo con datos
-    // clínicos validados.
-  ];
+    estado:
+      'disponible',
 
-// --------------------------------------------------
-// TABLA POR ESTATURA + SEXO
-// --------------------------------------------------
+    fuente:
+      'World Health Organization (WHO)',
 
-export interface PesoPorEstaturaSexo {
-  estaturaCm: number;
-  sexo: SexoPaciente;
-  pesoKg: number;
-}
+    version:
+      'WHO Growth Reference 2007',
 
-export const TABLA_PESO_POR_ESTATURA_SEXO:
-  PesoPorEstaturaSexo[] = [
-    // Se completará solo con datos
-    // clínicos validados.
-  ];
+    referencia:
+      'BMI-for-age: 5 to 19 years',
 
-// --------------------------------------------------
+    observacion:
+      'Peso de referencia derivado desde la mediana OMS 2007 de IMC para la edad y la estatura ingresada.',
+  };
+
+// ==================================================
 // OBTENER METADATA
-// --------------------------------------------------
+// ==================================================
 
-export function obtenerMetadataTabla(
-  metodo: MetodoEstimacionPeso
-): MetadataTablaClinica {
-  if (metodo === 'edad') {
-    return METADATA_PESO_POR_EDAD;
-  }
-
-  return METADATA_PESO_POR_ESTATURA_SEXO;
-}
-
-// --------------------------------------------------
-// BUSCAR PESO POR EDAD
-// --------------------------------------------------
-
-export function buscarPesoPorEdad(
-  edadMeses: number
-): number | null {
+export function obtenerMetadataOMS(
+  metodo:
+    MetodoReferenciaOMS
+): MetadataReferenciaOMS {
   if (
-    METADATA_PESO_POR_EDAD.estado !==
-    'validada'
+    metodo ===
+    'peso-longitud'
   ) {
-    return null;
+    return (
+      METADATA_OMS_PESO_LONGITUD
+    );
   }
 
-  const registro =
-    TABLA_PESO_POR_EDAD.find(
-      (item) =>
-        item.edadMeses === edadMeses
+  if (
+    metodo ===
+    'peso-estatura'
+  ) {
+    return (
+      METADATA_OMS_PESO_ESTATURA
     );
+  }
 
-  return registro?.pesoKg ?? null;
+  return (
+    METADATA_OMS_IMC_EDAD
+  );
 }
 
-// --------------------------------------------------
-// BUSCAR PESO POR ESTATURA + SEXO
-// --------------------------------------------------
+// ==================================================
+// NORMALIZAR CENTÍMETROS
+// ==================================================
 
-export function buscarPesoPorEstaturaSexo(
-  estaturaCm: number,
+export function normalizarCentimetros(
+  valor: number
+): number {
+  return (
+    Math.round(
+      valor * 10
+    ) / 10
+  );
+}
+
+// ==================================================
+// BUSCAR PESO OMS POR LONGITUD
+// ==================================================
+
+export function buscarPesoOMSporLongitud(
+  longitudCm: number,
   sexo: SexoPaciente
 ): number | null {
-  if (
-    METADATA_PESO_POR_ESTATURA_SEXO.estado !==
-    'validada'
-  ) {
-    return null;
-  }
+  const valor =
+    normalizarCentimetros(
+      longitudCm
+    );
 
   const registro =
-    TABLA_PESO_POR_ESTATURA_SEXO.find(
+    WHO_PESO_LONGITUD.find(
       (item) =>
-        item.estaturaCm === estaturaCm &&
+        Math.abs(
+          item.longitudCm -
+            valor
+        ) < 0.0001 &&
         item.sexo === sexo
     );
 
-  return registro?.pesoKg ?? null;
+  return (
+    registro?.pesoMedianaKg ??
+    null
+  );
+}
+
+// ==================================================
+// BUSCAR PESO OMS POR ESTATURA
+// ==================================================
+
+export function buscarPesoOMSporEstatura(
+  estaturaCm: number,
+  sexo: SexoPaciente
+): number | null {
+  const valor =
+    normalizarCentimetros(
+      estaturaCm
+    );
+
+  const registro =
+    WHO_PESO_ESTATURA.find(
+      (item) =>
+        Math.abs(
+          item.estaturaCm -
+            valor
+        ) < 0.0001 &&
+        item.sexo === sexo
+    );
+
+  return (
+    registro?.pesoMedianaKg ??
+    null
+  );
+}
+
+// ==================================================
+// BUSCAR IMC OMS POR EDAD
+// ==================================================
+
+export function buscarImcOMSporEdad(
+  edadMeses: number,
+  sexo: SexoPaciente
+): number | null {
+  const registro =
+    WHO_IMC_EDAD.find(
+      (item) =>
+        item.edadMeses ===
+          edadMeses &&
+        item.sexo === sexo
+    );
+
+  return (
+    registro?.imcMediana ??
+    null
+  );
+}
+
+// ==================================================
+// CALCULAR PESO DESDE IMC
+// ==================================================
+
+export function calcularPesoDesdeImc(
+  imc: number,
+  estaturaCm: number
+): number {
+  const estaturaMetros =
+    estaturaCm / 100;
+
+  return (
+    imc *
+    estaturaMetros *
+    estaturaMetros
+  );
+}
+
+// ==================================================
+// REDONDEAR PESO
+// ==================================================
+
+export function redondearPesoKg(
+  pesoKg: number
+): number {
+  return (
+    Math.round(
+      pesoKg * 10
+    ) / 10
+  );
 }

@@ -13,83 +13,105 @@ import {
 import { router } from 'expo-router';
 
 import {
+  useSQLiteContext,
+} from 'expo-sqlite';
+
+import {
   edadDentroDeRangoEstimacion,
   estimarPeso,
 } from '../domain/patient/estimatedWeight';
 
 import type {
-  MetodoEstimacionPeso,
   ResultadoEstimacionPeso,
   SexoPaciente,
 } from '../domain/patient/estimatedWeight';
 
+import {
+  guardarConsulta,
+} from '../data/history/historyRepository';
+
+// ==================================================
+// PANTALLA
+// ==================================================
+
 export default function EstimarPesoScreen() {
-  const [metodo, setMetodo] =
-    useState<MetodoEstimacionPeso | null>(
-      null
-    );
+  const db =
+    useSQLiteContext();
 
-  const [edadAnios, setEdadAnios] =
-    useState('');
+  // ------------------------------------------------
+  // DATOS DEL PACIENTE
+  // ------------------------------------------------
 
-  const [edadMeses, setEdadMeses] =
-    useState('');
+  const [
+    edadAnios,
+    setEdadAnios,
+  ] = useState('');
 
-  const [estaturaCm, setEstaturaCm] =
-    useState('');
+  const [
+    edadMeses,
+    setEdadMeses,
+  ] = useState('');
 
-  const [sexo, setSexo] =
+  const [
+    estaturaCm,
+    setEstaturaCm,
+  ] = useState('');
+
+  const [
+    sexo,
+    setSexo,
+  ] =
     useState<SexoPaciente | null>(
       null
     );
+
+  // ------------------------------------------------
+  // RESULTADO
+  // ------------------------------------------------
 
   const [
     resultadoEstimacion,
     setResultadoEstimacion,
   ] =
-    useState<ResultadoEstimacionPeso | null>(
-      null
-    );
+    useState<
+      ResultadoEstimacionPeso | null
+    >(null);
 
-  // --------------------------------------------------
+  // ==================================================
   // CONVERTIR TEXTO A NÚMERO
-  // --------------------------------------------------
+  // ==================================================
 
   const convertirNumero = (
     valor: string
   ): number => {
-    if (valor.trim() === '') {
+    if (
+      valor.trim() === ''
+    ) {
       return Number.NaN;
     }
 
     return Number(
-      valor.replace(',', '.')
+      valor.replace(
+        ',',
+        '.'
+      )
     );
   };
 
-  // --------------------------------------------------
+  // ==================================================
   // LIMPIAR RESULTADO
-  // --------------------------------------------------
+  // ==================================================
 
-  const limpiarResultado = () => {
-    setResultadoEstimacion(null);
-  };
+  const limpiarResultado =
+    () => {
+      setResultadoEstimacion(
+        null
+      );
+    };
 
-  // --------------------------------------------------
-  // SELECCIONAR MÉTODO
-  // --------------------------------------------------
-
-  const seleccionarMetodo = (
-    nuevoMetodo: MetodoEstimacionPeso
-  ) => {
-    setMetodo(nuevoMetodo);
-
-    limpiarResultado();
-  };
-
-  // --------------------------------------------------
-  // VALIDAR EDAD
-  // --------------------------------------------------
+  // ==================================================
+  // OBTENER EDAD
+  // ==================================================
 
   const obtenerEdadValida = ():
     | {
@@ -97,36 +119,59 @@ export default function EstimarPesoScreen() {
         meses: number;
       }
     | null => {
+
     const anios =
-      convertirNumero(edadAnios);
+      convertirNumero(
+        edadAnios
+      );
 
+    // Si meses queda vacío,
+    // se interpreta como 0.
     const meses =
-        edadMeses.trim() === ''
-            ? 0
-            : convertirNumero(edadMeses);
+      edadMeses.trim() === ''
+        ? 0
+        : convertirNumero(
+            edadMeses
+          );
 
-    // Deben ingresarse números enteros.
+    // ----------------------------------------------
+    // VALIDAR AÑOS
+    // ----------------------------------------------
+
     if (
-      !Number.isInteger(anios) ||
-      !Number.isInteger(meses)
+      !Number.isInteger(
+        anios
+      )
     ) {
-      setResultadoEstimacion(null);
-
       Alert.alert(
         'Edad inválida',
-        'Ingresa la edad utilizando años y meses completos.'
+        'Ingresa los años del paciente utilizando un número entero.'
       );
 
       return null;
     }
 
-    // No permitir meses fuera de 0 a 11.
+    // ----------------------------------------------
+    // VALIDAR MESES
+    // ----------------------------------------------
+
+    if (
+      !Number.isInteger(
+        meses
+      )
+    ) {
+      Alert.alert(
+        'Meses inválidos',
+        'Los meses deben ser un número entero entre 0 y 11.'
+      );
+
+      return null;
+    }
+
     if (
       meses < 0 ||
       meses > 11
     ) {
-      setResultadoEstimacion(null);
-
       Alert.alert(
         'Meses inválidos',
         'Los meses deben estar entre 0 y 11.'
@@ -135,27 +180,19 @@ export default function EstimarPesoScreen() {
       return null;
     }
 
-    // No permitir edades negativas.
-    if (anios < 0) {
-      setResultadoEstimacion(null);
+    // ----------------------------------------------
+    // VALIDAR RANGO PEDIÁTRICO
+    // ----------------------------------------------
 
-      Alert.alert(
-        'Edad inválida',
-        'La edad no puede ser negativa.'
-      );
-
-      return null;
-    }
-
-    // BLOQUEO PEDIÁTRICO.
-    // Se permite hasta 17 años y 11 meses.
     if (
       !edadDentroDeRangoEstimacion(
         anios,
         meses
       )
     ) {
-      setResultadoEstimacion(null);
+      setResultadoEstimacion(
+        null
+      );
 
       Alert.alert(
         'Edad fuera de rango',
@@ -171,143 +208,249 @@ export default function EstimarPesoScreen() {
     };
   };
 
-  // --------------------------------------------------
-  // REVISAR DATOS
-  // --------------------------------------------------
+  // ==================================================
+  // CALCULAR PESO
+  // ==================================================
 
-  const revisarDatos = () => {
-    // Primero debe existir un método.
-    if (metodo === null) {
-      setResultadoEstimacion(null);
+  const calcularPeso =
+    () => {
 
-      Alert.alert(
-        'Método requerido',
-        'Selecciona un método para estimar el peso.'
-      );
+      // --------------------------------------------
+      // VALIDAR EDAD
+      // --------------------------------------------
 
-      return;
-    }
+      const edad =
+        obtenerEdadValida();
 
-    // Validamos la edad antes de
-    // realizar cualquier cálculo.
-    const edad =
-      obtenerEdadValida();
+      if (
+        edad === null
+      ) {
+        return;
+      }
 
-    // Si la edad es inválida,
-    // DETENEMOS completamente la función.
-    if (edad === null) {
-      return;
-    }
+      // --------------------------------------------
+      // VALIDAR SEXO
+      // --------------------------------------------
 
-    // ------------------------------------------------
-    // MÉTODO 1: POR EDAD
-    // ------------------------------------------------
+      if (
+        sexo === null
+      ) {
+        Alert.alert(
+          'Sexo requerido',
+          'Selecciona el sexo del paciente.'
+        );
 
-    if (metodo === 'edad') {
+        return;
+      }
+
+      // --------------------------------------------
+      // VALIDAR LONGITUD / ESTATURA
+      // --------------------------------------------
+
+      const estatura =
+        convertirNumero(
+          estaturaCm
+        );
+
+      if (
+        !Number.isFinite(
+          estatura
+        ) ||
+        estatura <= 0
+      ) {
+        Alert.alert(
+          'Longitud o estatura inválida',
+          'Ingresa una longitud o estatura válida en centímetros.'
+        );
+
+        return;
+      }
+
+      // --------------------------------------------
+      // CALCULAR CON REFERENCIA OMS
+      // --------------------------------------------
+
       const resultado =
         estimarPeso({
-          metodo: 'edad',
+          metodo:
+            'oms-referencia',
 
           edadAnios:
             edad.anios,
 
           edadMeses:
             edad.meses,
+
+          estaturaCm:
+            estatura,
+
+          sexo,
         });
 
       setResultadoEstimacion(
         resultado
       );
+    };
 
-      return;
-    }
+  // ==================================================
+  // USAR PESO ESTIMADO
+  // ==================================================
 
-    // ------------------------------------------------
-    // MÉTODO 2: ESTATURA + SEXO
-    // ------------------------------------------------
+  const usarPesoEstimado =
+    async () => {
 
-    const estatura =
-      convertirNumero(
-        estaturaCm
+      if (
+        resultadoEstimacion ===
+          null ||
+        resultadoEstimacion.estado !==
+          'calculado' ||
+        resultadoEstimacion.pesoKg ===
+          null
+      ) {
+        Alert.alert(
+          'Peso no disponible',
+          'No existe un peso de referencia calculado para utilizar.'
+        );
+
+        return;
+      }
+
+      const peso =
+        resultadoEstimacion.pesoKg;
+
+      try {
+        // ------------------------------------------
+        // GUARDAR EN HISTORIAL
+        // ------------------------------------------
+
+        await guardarConsulta(
+          db,
+          peso,
+          'estimado'
+        );
+
+        // ------------------------------------------
+        // IR A REANIMACIÓN
+        // ------------------------------------------
+
+        router.push({
+          pathname:
+            '/reanimacion',
+
+          params: {
+            pesoKg:
+              peso.toString(),
+
+            origenPeso:
+              'estimado',
+          },
+        });
+      } catch (error) {
+        console.error(
+          'Error al utilizar peso estimado:',
+          error
+        );
+
+        Alert.alert(
+          'Error',
+          'No fue posible continuar con el peso estimado.'
+        );
+      }
+    };
+
+  // ==================================================
+  // DESCRIPCIÓN DEL MÉTODO
+  // ==================================================
+
+  const obtenerNombreMetodo =
+    (): string => {
+
+      if (
+        resultadoEstimacion
+          ?.metodoReferenciaOMS ===
+        'peso-longitud'
+      ) {
+        return (
+          'Peso para longitud'
+        );
+      }
+
+      if (
+        resultadoEstimacion
+          ?.metodoReferenciaOMS ===
+        'peso-estatura'
+      ) {
+        return (
+          'Peso para estatura'
+        );
+      }
+
+      if (
+        resultadoEstimacion
+          ?.metodoReferenciaOMS ===
+        'imc-edad'
+      ) {
+        return (
+          'IMC para la edad + estatura'
+        );
+      }
+
+      return (
+        'No disponible'
       );
+    };
 
-    if (
-      !Number.isFinite(estatura) ||
-      estatura <= 0
-    ) {
-      setResultadoEstimacion(null);
-
-      Alert.alert(
-        'Estatura inválida',
-        'Ingresa una estatura válida en centímetros.'
-      );
-
-      return;
-    }
-
-    if (sexo === null) {
-      setResultadoEstimacion(null);
-
-      Alert.alert(
-        'Sexo requerido',
-        'Selecciona el sexo del paciente.'
-      );
-
-      return;
-    }
-
-    const resultado =
-      estimarPeso({
-        metodo:
-          'estatura-sexo',
-
-        edadAnios:
-          edad.anios,
-
-        edadMeses:
-          edad.meses,
-
-        estaturaCm:
-          estatura,
-
-        sexo,
-      });
-
-    setResultadoEstimacion(
-      resultado
-    );
-  };
+  // ==================================================
+  // INTERFAZ
+  // ==================================================
 
   return (
     <ScrollView
-      style={styles.container}
+      style={
+        styles.container
+      }
       contentContainerStyle={
         styles.contentContainer
       }
     >
-      <Text style={styles.titulo}>
+
+      {/* ======================================== */}
+      {/* TÍTULO */}
+      {/* ======================================== */}
+
+      <Text
+        style={
+          styles.titulo
+        }
+      >
         Estimar peso
       </Text>
 
       <Text
-        style={styles.subtitulo}
+        style={
+          styles.subtitulo
+        }
       >
         Utiliza esta opción solamente
         cuando no se conozca el peso
         medido del paciente.
       </Text>
 
+      {/* ======================================== */}
       {/* ADVERTENCIA */}
+      {/* ======================================== */}
 
       <View
-        style={styles.advertencia}
+        style={
+          styles.advertencia
+        }
       >
         <Text
           style={
             styles.advertenciaTitulo
           }
         >
-          ⚠ PESO ESTIMADO
+          ⚠ PESO DE REFERENCIA ESTIMADO
         </Text>
 
         <Text
@@ -315,9 +458,10 @@ export default function EstimarPesoScreen() {
             styles.advertenciaTexto
           }
         >
-          El resultado obtenido será una
-          estimación y no corresponde a
-          un peso medido.
+          El resultado se obtiene a
+          partir de referencias OMS y no
+          corresponde a un peso medido
+          directamente al paciente.
         </Text>
 
         <Text
@@ -325,278 +469,276 @@ export default function EstimarPesoScreen() {
             styles.advertenciaTexto
           }
         >
-          La estimación está limitada a
-          pacientes desde 0 años hasta
+          Puede existir una diferencia
+          entre este valor y el peso real
+          del paciente.
+        </Text>
+
+        <Text
+          style={
+            styles.advertenciaTexto
+          }
+        >
+          Disponible desde 0 años hasta
           17 años y 11 meses.
         </Text>
       </View>
 
-      {/* SELECCIÓN DE MÉTODO */}
-
-      <Text
-        style={styles.seccionTitulo}
-      >
-        Método de estimación
-      </Text>
-
-      <Pressable
-        style={[
-          styles.metodoBoton,
-
-          metodo === 'edad' &&
-            styles.metodoBotonSeleccionado,
-        ]}
-        onPress={() =>
-          seleccionarMetodo('edad')
-        }
-      >
-        <Text
-          style={[
-            styles.metodoTitulo,
-
-            metodo === 'edad' &&
-              styles.metodoTituloSeleccionado,
-          ]}
-        >
-          POR EDAD
-        </Text>
-
-        <Text
-          style={
-            styles.metodoDescripcion
-          }
-        >
-          Estimación utilizando la edad
-          del paciente.
-        </Text>
-      </Pressable>
-
-      <Pressable
-        style={[
-          styles.metodoBoton,
-
-          metodo ===
-            'estatura-sexo' &&
-            styles.metodoBotonSeleccionado,
-        ]}
-        onPress={() =>
-          seleccionarMetodo(
-            'estatura-sexo'
-          )
-        }
-      >
-        <Text
-          style={[
-            styles.metodoTitulo,
-
-            metodo ===
-              'estatura-sexo' &&
-              styles.metodoTituloSeleccionado,
-          ]}
-        >
-          ESTATURA + SEXO
-        </Text>
-
-        <Text
-          style={
-            styles.metodoDescripcion
-          }
-        >
-          Estimación utilizando edad,
-          estatura y sexo del paciente.
-        </Text>
-      </Pressable>
-
+      {/* ======================================== */}
       {/* FORMULARIO */}
+      {/* ======================================== */}
 
-      {metodo !== null && (
-        <View
-          style={styles.formulario}
+      <View
+        style={
+          styles.formulario
+        }
+      >
+
+        {/* -------------------------------------- */}
+        {/* EDAD */}
+        {/* -------------------------------------- */}
+
+        <Text
+          style={
+            styles.seccionTitulo
+          }
         >
-          <Text
+          Edad del paciente
+        </Text>
+
+        <View
+          style={
+            styles.fila
+          }
+        >
+          <View
             style={
-              styles.seccionTitulo
+              styles.campoMitad
             }
-          >
-            Edad del paciente
-          </Text>
-
-          <View style={styles.fila}>
-            <View
-              style={
-                styles.campoMitad
-              }
-            >
-              <Text
-                style={styles.label}
-              >
-                Años
-              </Text>
-
-              <TextInput
-                style={styles.input}
-                value={edadAnios}
-                onChangeText={(
-                  valor
-                ) => {
-                  setEdadAnios(
-                    valor
-                  );
-
-                  limpiarResultado();
-                }}
-                keyboardType="number-pad"
-                placeholder="Ej: 4"
-              />
-            </View>
-
-            <View
-              style={
-                styles.campoMitad
-              }
-            >
-              <Text
-                style={styles.label}
-              >
-                Meses
-              </Text>
-
-              <TextInput
-                style={styles.input}
-                value={edadMeses}
-                onChangeText={(
-                  valor
-                ) => {
-                  setEdadMeses(
-                    valor
-                  );
-
-                  limpiarResultado();
-                }}
-                keyboardType="number-pad"
-                placeholder="0 a 11"
-              />
-            </View>
-          </View>
-
-          {/* ESTATURA + SEXO */}
-
-          {metodo ===
-            'estatura-sexo' && (
-            <>
-              <Text
-                style={[
-                  styles.label,
-                  styles.labelSeparado,
-                ]}
-              >
-                Estatura
-              </Text>
-
-              <TextInput
-                style={styles.input}
-                value={estaturaCm}
-                onChangeText={(
-                  valor
-                ) => {
-                  setEstaturaCm(
-                    valor
-                  );
-
-                  limpiarResultado();
-                }}
-                keyboardType="decimal-pad"
-                placeholder="Ej: 104"
-              />
-
-              <Text
-                style={[
-                  styles.label,
-                  styles.labelSeparado,
-                ]}
-              >
-                Sexo
-              </Text>
-
-              <View
-                style={styles.fila}
-              >
-                <Pressable
-                  style={[
-                    styles.sexoBoton,
-
-                    sexo ===
-                      'femenino' &&
-                      styles.sexoBotonSeleccionado,
-                  ]}
-                  onPress={() => {
-                    setSexo(
-                      'femenino'
-                    );
-
-                    limpiarResultado();
-                  }}
-                >
-                  <Text
-                    style={
-                      styles.sexoTexto
-                    }
-                  >
-                    Femenino
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  style={[
-                    styles.sexoBoton,
-
-                    sexo ===
-                      'masculino' &&
-                      styles.sexoBotonSeleccionado,
-                  ]}
-                  onPress={() => {
-                    setSexo(
-                      'masculino'
-                    );
-
-                    limpiarResultado();
-                  }}
-                >
-                  <Text
-                    style={
-                      styles.sexoTexto
-                    }
-                  >
-                    Masculino
-                  </Text>
-                </Pressable>
-              </View>
-            </>
-          )}
-
-          <Pressable
-            style={
-              styles.revisarBoton
-            }
-            onPress={revisarDatos}
           >
             <Text
               style={
-                styles.revisarBotonTexto
+                styles.label
               }
             >
-              REVISAR DATOS
+              Años
+            </Text>
+
+            <TextInput
+              style={
+                styles.input
+              }
+              value={
+                edadAnios
+              }
+              onChangeText={(
+                valor
+              ) => {
+                setEdadAnios(
+                  valor
+                );
+
+                limpiarResultado();
+              }}
+              keyboardType="number-pad"
+              placeholder="Ej: 8"
+            />
+          </View>
+
+          <View
+            style={
+              styles.campoMitad
+            }
+          >
+            <Text
+              style={
+                styles.label
+              }
+            >
+              Meses
+            </Text>
+
+            <TextInput
+              style={
+                styles.input
+              }
+              value={
+                edadMeses
+              }
+              onChangeText={(
+                valor
+              ) => {
+                setEdadMeses(
+                  valor
+                );
+
+                limpiarResultado();
+              }}
+              keyboardType="number-pad"
+              placeholder="Opcional"
+            />
+
+            <Text
+              style={
+                styles.ayuda
+              }
+            >
+              Si se deja vacío se
+              considera 0 meses.
+            </Text>
+          </View>
+        </View>
+
+        {/* -------------------------------------- */}
+        {/* SEXO */}
+        {/* -------------------------------------- */}
+
+        <Text
+          style={[
+            styles.seccionTitulo,
+            styles.seccionSeparada,
+          ]}
+        >
+          Sexo
+        </Text>
+
+        <View
+          style={
+            styles.fila
+          }
+        >
+          <Pressable
+            style={[
+              styles.sexoBoton,
+
+              sexo ===
+                'femenino' &&
+                styles.sexoBotonSeleccionado,
+            ]}
+            onPress={() => {
+              setSexo(
+                'femenino'
+              );
+
+              limpiarResultado();
+            }}
+          >
+            <Text
+              style={[
+                styles.sexoTexto,
+
+                sexo ===
+                  'femenino' &&
+                  styles.sexoTextoSeleccionado,
+              ]}
+            >
+              Femenino
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={[
+              styles.sexoBoton,
+
+              sexo ===
+                'masculino' &&
+                styles.sexoBotonSeleccionado,
+            ]}
+            onPress={() => {
+              setSexo(
+                'masculino'
+              );
+
+              limpiarResultado();
+            }}
+          >
+            <Text
+              style={[
+                styles.sexoTexto,
+
+                sexo ===
+                  'masculino' &&
+                  styles.sexoTextoSeleccionado,
+              ]}
+            >
+              Masculino
             </Text>
           </Pressable>
         </View>
-      )}
 
+        {/* -------------------------------------- */}
+        {/* LONGITUD / ESTATURA */}
+        {/* -------------------------------------- */}
+
+        <Text
+          style={[
+            styles.seccionTitulo,
+            styles.seccionSeparada,
+          ]}
+        >
+          Longitud / Estatura
+        </Text>
+
+        <TextInput
+          style={
+            styles.input
+          }
+          value={
+            estaturaCm
+          }
+          onChangeText={(
+            valor
+          ) => {
+            setEstaturaCm(
+              valor
+            );
+
+            limpiarResultado();
+          }}
+          keyboardType="decimal-pad"
+          placeholder="Ej: 130"
+        />
+
+        <Text
+          style={
+            styles.ayuda
+          }
+        >
+          Ingresa el valor en centímetros.
+        </Text>
+
+        {/* -------------------------------------- */}
+        {/* CALCULAR */}
+        {/* -------------------------------------- */}
+
+        <Pressable
+          style={
+            styles.calcularBoton
+          }
+          onPress={
+            calcularPeso
+          }
+        >
+          <Text
+            style={
+              styles.calcularBotonTexto
+            }
+          >
+            CALCULAR PESO DE REFERENCIA
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* ======================================== */}
       {/* RESULTADO */}
+      {/* ======================================== */}
 
       {resultadoEstimacion !==
         null && (
         <View
-          style={styles.resultado}
+          style={
+            styles.resultado
+          }
         >
           <Text
             style={
@@ -606,9 +748,23 @@ export default function EstimarPesoScreen() {
             Resultado
           </Text>
 
+          {/* ------------------------------------ */}
+          {/* RESULTADO CALCULADO */}
+          {/* ------------------------------------ */}
+
           {resultadoEstimacion.estado ===
-          'calculado' ? (
+            'calculado' &&
+          resultadoEstimacion.pesoKg !==
+            null ? (
             <>
+              <Text
+                style={
+                  styles.resultadoEtiqueta
+                }
+              >
+                PESO DE REFERENCIA ESTIMADO
+              </Text>
+
               <Text
                 style={
                   styles.pesoResultado
@@ -629,16 +785,135 @@ export default function EstimarPesoScreen() {
                   resultadoEstimacion.observacion
                 }
               </Text>
+
+              {/* -------------------------------- */}
+              {/* INFORMACIÓN OMS */}
+              {/* -------------------------------- */}
+
+              <View
+                style={
+                  styles.trazabilidad
+                }
+              >
+                <Text
+                  style={
+                    styles.trazabilidadTitulo
+                  }
+                >
+                  Información de la referencia
+                </Text>
+
+                <Text
+                  style={
+                    styles.trazabilidadTexto
+                  }
+                >
+                  Método:{' '}
+                  {
+                    obtenerNombreMetodo()
+                  }
+                </Text>
+
+                {resultadoEstimacion
+                  .referenciaOMS && (
+                  <>
+                    <Text
+                      style={
+                        styles.trazabilidadTexto
+                      }
+                    >
+                      Fuente:{' '}
+                      {
+                        resultadoEstimacion
+                          .referenciaOMS
+                          .fuente
+                      }
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.trazabilidadTexto
+                      }
+                    >
+                      Versión:{' '}
+                      {
+                        resultadoEstimacion
+                          .referenciaOMS
+                          .version
+                      }
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.trazabilidadTexto
+                      }
+                    >
+                      Referencia:{' '}
+                      {
+                        resultadoEstimacion
+                          .referenciaOMS
+                          .referencia
+                      }
+                    </Text>
+                  </>
+                )}
+              </View>
+
+              {/* -------------------------------- */}
+              {/* ADVERTENCIA FINAL */}
+              {/* -------------------------------- */}
+
+              <View
+                style={
+                  styles.advertenciaResultado
+                }
+              >
+                <Text
+                  style={
+                    styles.advertenciaResultadoTexto
+                  }
+                >
+                  ⚠ Este peso es una
+                  estimación de referencia
+                  y no corresponde a un
+                  peso medido.
+                </Text>
+              </View>
+
+              {/* -------------------------------- */}
+              {/* USAR PESO */}
+              {/* -------------------------------- */}
+
+              <Pressable
+                style={
+                  styles.usarBoton
+                }
+                onPress={
+                  usarPesoEstimado
+                }
+              >
+                <Text
+                  style={
+                    styles.usarBotonTexto
+                  }
+                >
+                  USAR ESTE PESO
+                </Text>
+              </Pressable>
             </>
           ) : (
+            // ------------------------------------
+            // NO SE PUDO CALCULAR
+            // ------------------------------------
+
             <>
               <Text
                 style={
                   styles.pendienteTitulo
                 }
               >
-                Pendiente de validación
-                clínica
+                No fue posible calcular
+                el peso
               </Text>
 
               <Text
@@ -650,117 +925,56 @@ export default function EstimarPesoScreen() {
                   resultadoEstimacion.observacion
                 }
               </Text>
+
+              {resultadoEstimacion
+                .referenciaOMS && (
+                <View
+                  style={
+                    styles.trazabilidad
+                  }
+                >
+                  <Text
+                    style={
+                      styles.trazabilidadTitulo
+                    }
+                  >
+                    Referencia utilizada
+                  </Text>
+
+                  <Text
+                    style={
+                      styles.trazabilidadTexto
+                    }
+                  >
+                    {
+                      resultadoEstimacion
+                        .referenciaOMS
+                        .version
+                    }
+                  </Text>
+                </View>
+              )}
             </>
-          )}
-
-          {/* TRAZABILIDAD */}
-
-          {resultadoEstimacion
-            .trazabilidad !==
-            null && (
-            <View
-              style={
-                styles.trazabilidad
-              }
-            >
-              <Text
-                style={
-                  styles.trazabilidadTitulo
-                }
-              >
-                Información de la tabla
-              </Text>
-
-              <Text
-                style={
-                  styles.trazabilidadTexto
-                }
-              >
-                Estado:{' '}
-                {resultadoEstimacion
-                  .trazabilidad
-                  .estado ===
-                'validada'
-                  ? 'Validada'
-                  : 'Pendiente de validación'}
-              </Text>
-
-              <Text
-                style={
-                  styles.trazabilidadTexto
-                }
-              >
-                Método:{' '}
-                {resultadoEstimacion
-                  .trazabilidad
-                  .metodo ===
-                'edad'
-                  ? 'Peso según edad'
-                  : 'Peso según estatura y sexo'}
-              </Text>
-
-              <Text
-                style={
-                  styles.trazabilidadTexto
-                }
-              >
-                Fuente:{' '}
-                {resultadoEstimacion
-                  .trazabilidad
-                  .fuente ??
-                  'No registrada'}
-              </Text>
-
-              <Text
-                style={
-                  styles.trazabilidadTexto
-                }
-              >
-                Versión:{' '}
-                {resultadoEstimacion
-                  .trazabilidad
-                  .version ??
-                  'No registrada'}
-              </Text>
-
-              <Text
-                style={
-                  styles.trazabilidadTexto
-                }
-              >
-                Fecha de validación:{' '}
-                {resultadoEstimacion
-                  .trazabilidad
-                  .fechaValidacion ??
-                  'No registrada'}
-              </Text>
-
-              <Text
-                style={
-                  styles.trazabilidadTexto
-                }
-              >
-                Responsable:{' '}
-                {resultadoEstimacion
-                  .trazabilidad
-                  .responsableValidacion ??
-                  'No registrado'}
-              </Text>
-            </View>
           )}
         </View>
       )}
 
+      {/* ======================================== */}
       {/* VOLVER */}
+      {/* ======================================== */}
 
       <Pressable
-        style={styles.volverBoton}
+        style={
+          styles.volverBoton
+        }
         onPress={() =>
           router.back()
         }
       >
         <Text
-          style={styles.volverTexto}
+          style={
+            styles.volverTexto
+          }
         >
           Volver
         </Text>
@@ -769,11 +983,17 @@ export default function EstimarPesoScreen() {
   );
 }
 
+// ==================================================
+// ESTILOS
+// ==================================================
+
 const styles =
   StyleSheet.create({
+
     container: {
       flex: 1,
-      backgroundColor: '#F5F5F5',
+      backgroundColor:
+        '#F5F5F5',
     },
 
     contentContainer: {
@@ -794,72 +1014,54 @@ const styles =
       marginBottom: 18,
     },
 
+    // ------------------------------------------------
+    // ADVERTENCIA SUPERIOR
+    // ------------------------------------------------
+
     advertencia: {
-      backgroundColor: '#FFF3CD',
+      backgroundColor:
+        '#FFF3CD',
       borderWidth: 1,
-      borderColor: '#FFE69C',
+      borderColor:
+        '#FFE69C',
       borderRadius: 12,
       padding: 16,
-      marginBottom: 24,
+      marginBottom: 20,
     },
 
     advertenciaTitulo: {
       fontSize: 16,
       fontWeight: '700',
-      marginBottom: 8,
       color: '#664D03',
+      marginBottom: 8,
     },
 
     advertenciaTexto: {
       fontSize: 13,
       lineHeight: 19,
       color: '#664D03',
-      marginTop: 3,
+      marginTop: 4,
+    },
+
+    // ------------------------------------------------
+    // FORMULARIO
+    // ------------------------------------------------
+
+    formulario: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 12,
+      padding: 16,
     },
 
     seccionTitulo: {
-      fontSize: 17,
-      fontWeight: '700',
-      marginBottom: 12,
-      marginTop: 6,
-    },
-
-    metodoBoton: {
-      backgroundColor: '#FFFFFF',
-      borderWidth: 2,
-      borderColor: '#DDDDDD',
-      borderRadius: 12,
-      padding: 16,
-      marginBottom: 12,
-    },
-
-    metodoBotonSeleccionado: {
-      borderColor: '#1976D2',
-      backgroundColor: '#EAF4FF',
-    },
-
-    metodoTitulo: {
       fontSize: 16,
       fontWeight: '700',
-      color: '#222222',
+      marginBottom: 10,
     },
 
-    metodoTituloSeleccionado: {
-      color: '#0D47A1',
-    },
-
-    metodoDescripcion: {
-      fontSize: 13,
-      color: '#666666',
-      marginTop: 5,
-      lineHeight: 18,
-    },
-
-    formulario: {
-      marginTop: 12,
-      backgroundColor: '#FFFFFF',
-      borderRadius: 12,
-      padding: 16,
+    seccionSeparada: {
+      marginTop: 20,
     },
 
     fila: {
@@ -877,56 +1079,86 @@ const styles =
       marginBottom: 6,
     },
 
-    labelSeparado: {
-      marginTop: 16,
-    },
-
     input: {
       borderWidth: 1,
-      borderColor: '#CCCCCC',
+      borderColor:
+        '#CCCCCC',
       borderRadius: 8,
       paddingHorizontal: 12,
       paddingVertical: 11,
       fontSize: 16,
-      backgroundColor: '#FFFFFF',
+      backgroundColor:
+        '#FFFFFF',
     },
+
+    ayuda: {
+      fontSize: 11,
+      color: '#777777',
+      marginTop: 5,
+      lineHeight: 15,
+    },
+
+    // ------------------------------------------------
+    // SEXO
+    // ------------------------------------------------
 
     sexoBoton: {
       flex: 1,
       borderWidth: 1,
-      borderColor: '#CCCCCC',
+      borderColor:
+        '#CCCCCC',
       borderRadius: 8,
-      paddingVertical: 12,
+      paddingVertical: 13,
       alignItems: 'center',
-      backgroundColor: '#FFFFFF',
+      backgroundColor:
+        '#FFFFFF',
     },
 
     sexoBotonSeleccionado: {
-      borderColor: '#1976D2',
-      backgroundColor: '#EAF4FF',
+      borderColor:
+        '#1976D2',
+      backgroundColor:
+        '#EAF4FF',
     },
 
     sexoTexto: {
       fontSize: 14,
       fontWeight: '600',
+      color: '#333333',
     },
 
-    revisarBoton: {
-      backgroundColor: '#1976D2',
+    sexoTextoSeleccionado: {
+      color: '#0D47A1',
+    },
+
+    // ------------------------------------------------
+    // CALCULAR
+    // ------------------------------------------------
+
+    calcularBoton: {
+      backgroundColor:
+        '#1976D2',
       borderRadius: 10,
-      paddingVertical: 14,
+      paddingVertical: 15,
+      paddingHorizontal: 12,
       alignItems: 'center',
       marginTop: 24,
     },
 
-    revisarBotonTexto: {
+    calcularBotonTexto: {
       color: '#FFFFFF',
-      fontSize: 15,
+      fontSize: 14,
       fontWeight: '700',
+      textAlign: 'center',
     },
 
+    // ------------------------------------------------
+    // RESULTADO
+    // ------------------------------------------------
+
     resultado: {
-      backgroundColor: '#FFFFFF',
+      backgroundColor:
+        '#FFFFFF',
       borderRadius: 12,
       padding: 18,
       marginTop: 20,
@@ -935,13 +1167,20 @@ const styles =
     resultadoTitulo: {
       fontSize: 18,
       fontWeight: '700',
-      marginBottom: 10,
+      marginBottom: 12,
+    },
+
+    resultadoEtiqueta: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: '#666666',
+      marginBottom: 4,
     },
 
     pesoResultado: {
-      fontSize: 28,
+      fontSize: 34,
       fontWeight: '700',
-      marginBottom: 10,
+      marginBottom: 12,
     },
 
     pendienteTitulo: {
@@ -957,17 +1196,22 @@ const styles =
       color: '#555555',
     },
 
+    // ------------------------------------------------
+    // TRAZABILIDAD
+    // ------------------------------------------------
+
     trazabilidad: {
       marginTop: 16,
       paddingTop: 14,
       borderTopWidth: 1,
-      borderTopColor: '#E0E0E0',
+      borderTopColor:
+        '#E0E0E0',
     },
 
     trazabilidadTitulo: {
       fontSize: 14,
       fontWeight: '700',
-      marginBottom: 6,
+      marginBottom: 7,
     },
 
     trazabilidadTexto: {
@@ -977,10 +1221,52 @@ const styles =
       lineHeight: 18,
     },
 
-    volverBoton: {
-      paddingVertical: 16,
+    // ------------------------------------------------
+    // ADVERTENCIA RESULTADO
+    // ------------------------------------------------
+
+    advertenciaResultado: {
+      backgroundColor:
+        '#FFF3CD',
+      borderRadius: 8,
+      padding: 12,
+      marginTop: 16,
+    },
+
+    advertenciaResultadoTexto: {
+      fontSize: 12,
+      color: '#664D03',
+      lineHeight: 18,
+      fontWeight: '600',
+    },
+
+    // ------------------------------------------------
+    // USAR PESO
+    // ------------------------------------------------
+
+    usarBoton: {
+      backgroundColor:
+        '#2E7D32',
+      borderRadius: 10,
+      paddingVertical: 15,
       alignItems: 'center',
       marginTop: 16,
+    },
+
+    usarBotonTexto: {
+      color: '#FFFFFF',
+      fontSize: 15,
+      fontWeight: '700',
+    },
+
+    // ------------------------------------------------
+    // VOLVER
+    // ------------------------------------------------
+
+    volverBoton: {
+      paddingVertical: 18,
+      alignItems: 'center',
+      marginTop: 10,
     },
 
     volverTexto: {
