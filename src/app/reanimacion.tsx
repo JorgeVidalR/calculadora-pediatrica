@@ -40,40 +40,125 @@ export default function ReanimacionScreen() {
 
   const parametros =
     useLocalSearchParams<{
-      peso: string;
+      peso?: string;
       origenPeso?: OrigenPeso;
     }>();
+
+  // ------------------------------------------------
+  // CONVERTIR PESO
+  // ------------------------------------------------
 
   const peso =
     Number(
       parametros.peso
     );
 
+  // ------------------------------------------------
+  // VALIDAR PESO
+  // ------------------------------------------------
+
+  const pesoValido =
+    Number.isFinite(
+      peso
+    ) &&
+    peso > 0;
+
+  // ------------------------------------------------
+  // ORIGEN DEL PESO
+  // ------------------------------------------------
+
   const origenPeso:
     OrigenPeso =
       parametros.origenPeso ??
       'medido';
 
-  // ------------------------------------------------
-  // ESTADOS DEL PESO
-  // ------------------------------------------------
-
   const pesoEsEstimado =
     origenPeso ===
     'estimado';
 
-  // Este valor NO bloquea el flujo.
-  //
-  // Solo muestra una advertencia cuando
-  // se supera el rango habitual de 30 kg
-  // definido actualmente en la aplicación.
-
   const pesoSobreRangoHabitual =
+    pesoValido &&
     peso > 30;
 
-  // ------------------------------------------------
+  // ==================================================
+  // PROTECCIÓN ANTE PESO INVÁLIDO
+  // ==================================================
+
+  if (
+    !pesoValido
+  ) {
+
+    return (
+      <SafeAreaView
+        style={
+          styles.container
+        }
+      >
+
+        <View
+          style={
+            styles.errorContainer
+          }
+        >
+
+          <Text
+            style={
+              styles.errorTitulo
+            }
+          >
+            Peso no válido
+          </Text>
+
+          <Text
+            style={
+              styles.errorTexto
+            }
+          >
+            No fue posible obtener un
+            peso válido para realizar
+            los cálculos.
+          </Text>
+
+          <Text
+            style={
+              styles.errorTexto
+            }
+          >
+            Por seguridad, no se
+            mostrarán dosis ni valores
+            clínicos.
+          </Text>
+
+          <Pressable
+            style={
+              styles.errorBoton
+            }
+            onPress={() =>
+              router.replace(
+                '/'
+              )
+            }
+          >
+
+            <Text
+              style={
+                styles.errorBotonTexto
+              }
+            >
+              VOLVER AL INICIO
+            </Text>
+
+          </Pressable>
+
+        </View>
+
+      </SafeAreaView>
+    );
+  }
+
+  // ==================================================
   // CÁLCULOS
-  // ------------------------------------------------
+  // ==================================================
 
   const adrenalina =
     calcularAdrenalina(
@@ -100,6 +185,7 @@ export default function ReanimacionScreen() {
         styles.container
       }
     >
+
       <ScrollView
         contentContainerStyle={
           styles.contenido
@@ -119,7 +205,7 @@ export default function ReanimacionScreen() {
         </Text>
 
         {/* ======================================== */}
-        {/* PESO */}
+        {/* PESO DEL PACIENTE */}
         {/* ======================================== */}
 
         <View
@@ -127,6 +213,7 @@ export default function ReanimacionScreen() {
             styles.pesoContainer
           }
         >
+
           <Text
             style={
               styles.pesoLabel
@@ -144,15 +231,17 @@ export default function ReanimacionScreen() {
           </Text>
 
           {/* -------------------------------------- */}
-          {/* ADVERTENCIA: PESO ESTIMADO */}
+          {/* PESO ESTIMADO */}
           {/* -------------------------------------- */}
 
           {pesoEsEstimado && (
+
             <View
               style={
                 styles.advertenciaPesoEstimado
               }
             >
+
               <Text
                 style={
                   styles.advertenciaPesoEstimadoTitulo
@@ -172,19 +261,22 @@ export default function ReanimacionScreen() {
                 no un peso medido
                 directamente al paciente.
               </Text>
+
             </View>
           )}
 
           {/* -------------------------------------- */}
-          {/* ADVERTENCIA: PESO > 30 KG */}
+          {/* PESO SOBRE 30 KG */}
           {/* -------------------------------------- */}
 
           {pesoSobreRangoHabitual && (
+
             <View
               style={
                 styles.advertenciaPesoAlto
               }
             >
+
               <Text
                 style={
                   styles.advertenciaPesoAltoTitulo
@@ -198,11 +290,11 @@ export default function ReanimacionScreen() {
                   styles.advertenciaPesoAltoTexto
                 }
               >
-                El peso ingresado supera
-                el rango pediátrico
-                habitual de hasta 30 kg
-                definido actualmente en
-                la aplicación.
+                El peso supera el rango
+                pediátrico habitual de
+                hasta 30 kg definido
+                actualmente en la
+                aplicación.
               </Text>
 
               <Text
@@ -215,6 +307,7 @@ export default function ReanimacionScreen() {
                 cálculos no serán
                 bloqueados.
               </Text>
+
             </View>
           )}
 
@@ -241,6 +334,7 @@ export default function ReanimacionScreen() {
             styles.tarjeta
           }
         >
+
           <Text
             style={
               styles.numero
@@ -254,6 +348,7 @@ export default function ReanimacionScreen() {
               styles.informacion
             }
           >
+
             <Text
               style={
                 styles.nombre
@@ -268,9 +363,11 @@ export default function ReanimacionScreen() {
               }
             >
               Dosis:{' '}
-              {adrenalina.dosisTotalMg.toFixed(
-                3
-              )}{' '}
+              {
+                adrenalina.dosisTotalMg.toFixed(
+                  3
+                )
+              }{' '}
               mg
             </Text>
 
@@ -280,9 +377,11 @@ export default function ReanimacionScreen() {
               }
             >
               Volumen:{' '}
-              {adrenalina.volumenMl.toFixed(
-                2
-              )}{' '}
+              {
+                adrenalina.volumenMl.toFixed(
+                  2
+                )
+              }{' '}
               ml
             </Text>
 
@@ -319,7 +418,9 @@ export default function ReanimacionScreen() {
                 adrenalina.preparacion
               }
             </Text>
+
           </View>
+
         </View>
 
         {/* ======================================== */}
@@ -331,6 +432,7 @@ export default function ReanimacionScreen() {
             styles.tarjeta
           }
         >
+
           <Text
             style={
               styles.numero
@@ -344,6 +446,7 @@ export default function ReanimacionScreen() {
               styles.informacion
             }
           >
+
             <Text
               style={
                 styles.nombre
@@ -359,7 +462,9 @@ export default function ReanimacionScreen() {
             >
               Información pendiente
             </Text>
+
           </View>
+
         </View>
 
         {/* ======================================== */}
@@ -371,6 +476,7 @@ export default function ReanimacionScreen() {
             styles.tarjeta
           }
         >
+
           <Text
             style={
               styles.numero
@@ -384,6 +490,7 @@ export default function ReanimacionScreen() {
               styles.informacion
             }
           >
+
             <Text
               style={
                 styles.nombre
@@ -393,7 +500,9 @@ export default function ReanimacionScreen() {
             </Text>
 
             {equipamiento ? (
+
               <>
+
                 <Text
                   style={
                     styles.dato
@@ -417,8 +526,11 @@ export default function ReanimacionScreen() {
                   }{' '}
                   kg
                 </Text>
+
               </>
+
             ) : (
+
               <Text
                 style={
                   styles.pendiente
@@ -428,7 +540,9 @@ export default function ReanimacionScreen() {
                 este peso
               </Text>
             )}
+
           </View>
+
         </View>
 
         {/* ======================================== */}
@@ -440,6 +554,7 @@ export default function ReanimacionScreen() {
             styles.tarjeta
           }
         >
+
           <Text
             style={
               styles.numero
@@ -453,6 +568,7 @@ export default function ReanimacionScreen() {
               styles.informacion
             }
           >
+
             <Text
               style={
                 styles.nombre
@@ -462,7 +578,9 @@ export default function ReanimacionScreen() {
             </Text>
 
             {equipamiento ? (
+
               <>
+
                 <Text
                   style={
                     styles.dato
@@ -486,8 +604,11 @@ export default function ReanimacionScreen() {
                   }{' '}
                   kg
                 </Text>
+
               </>
+
             ) : (
+
               <Text
                 style={
                   styles.pendiente
@@ -497,7 +618,9 @@ export default function ReanimacionScreen() {
                 este peso
               </Text>
             )}
+
           </View>
+
         </View>
 
         {/* ======================================== */}
@@ -509,6 +632,7 @@ export default function ReanimacionScreen() {
             styles.tarjeta
           }
         >
+
           <Text
             style={
               styles.numero
@@ -522,6 +646,7 @@ export default function ReanimacionScreen() {
               styles.informacion
             }
           >
+
             <Text
               style={
                 styles.nombre
@@ -562,7 +687,9 @@ export default function ReanimacionScreen() {
               Valores calculados según
               peso
             </Text>
+
           </View>
+
         </View>
 
         {/* ======================================== */}
@@ -587,6 +714,7 @@ export default function ReanimacionScreen() {
             })
           }
         >
+
           <Text
             style={
               styles.textoEquipamiento
@@ -594,6 +722,7 @@ export default function ReanimacionScreen() {
           >
             VER EQUIPAMIENTO COMPLETO
           </Text>
+
         </Pressable>
 
         {/* ======================================== */}
@@ -618,6 +747,7 @@ export default function ReanimacionScreen() {
             })
           }
         >
+
           <Text
             style={
               styles.textoMedicamentos
@@ -625,6 +755,7 @@ export default function ReanimacionScreen() {
           >
             VER MEDICAMENTOS
           </Text>
+
         </Pressable>
 
         {/* ======================================== */}
@@ -649,6 +780,7 @@ export default function ReanimacionScreen() {
             })
           }
         >
+
           <Text
             style={
               styles.textoInfusiones
@@ -656,6 +788,7 @@ export default function ReanimacionScreen() {
           >
             VER INFUSIONES CONTINUAS
           </Text>
+
         </Pressable>
 
         {/* ======================================== */}
@@ -670,6 +803,7 @@ export default function ReanimacionScreen() {
             router.back()
           }
         >
+
           <Text
             style={
               styles.textoVolver
@@ -677,9 +811,11 @@ export default function ReanimacionScreen() {
           >
             CAMBIAR PESO
           </Text>
+
         </Pressable>
 
       </ScrollView>
+
     </SafeAreaView>
   );
 }
@@ -691,6 +827,10 @@ export default function ReanimacionScreen() {
 const styles =
   StyleSheet.create({
 
+    // ------------------------------------------------
+    // PANTALLA
+    // ------------------------------------------------
+
     container: {
       flex: 1,
       backgroundColor:
@@ -701,6 +841,10 @@ const styles =
       padding: 24,
       paddingTop: 60,
     },
+
+    // ------------------------------------------------
+    // TÍTULO
+    // ------------------------------------------------
 
     titulo: {
       fontSize: 28,
@@ -760,7 +904,7 @@ const styles =
     },
 
     // ------------------------------------------------
-    // ADVERTENCIA PESO > 30 KG
+    // ADVERTENCIA PESO SOBRE 30 KG
     // ------------------------------------------------
 
     advertenciaPesoAlto: {
@@ -795,7 +939,7 @@ const styles =
     },
 
     // ------------------------------------------------
-    // SECCIONES
+    // INFORMACIÓN
     // ------------------------------------------------
 
     seccionTitulo: {
@@ -849,7 +993,7 @@ const styles =
     },
 
     // ------------------------------------------------
-    // BOTÓN EQUIPAMIENTO
+    // EQUIPAMIENTO
     // ------------------------------------------------
 
     botonEquipamiento: {
@@ -868,7 +1012,7 @@ const styles =
     },
 
     // ------------------------------------------------
-    // BOTÓN MEDICAMENTOS
+    // MEDICAMENTOS
     // ------------------------------------------------
 
     botonMedicamentos: {
@@ -890,7 +1034,7 @@ const styles =
     },
 
     // ------------------------------------------------
-    // BOTÓN INFUSIONES
+    // INFUSIONES
     // ------------------------------------------------
 
     botonInfusiones: {
@@ -912,7 +1056,7 @@ const styles =
     },
 
     // ------------------------------------------------
-    // CAMBIAR PESO
+    // VOLVER
     // ------------------------------------------------
 
     botonVolver: {
@@ -926,6 +1070,46 @@ const styles =
 
     textoVolver: {
       color: '#1565C0',
+      textAlign: 'center',
+      fontWeight: '700',
+      fontSize: 16,
+    },
+
+    // ------------------------------------------------
+    // ERROR DE PESO
+    // ------------------------------------------------
+
+    errorContainer: {
+      flex: 1,
+      justifyContent:
+        'center',
+      padding: 24,
+    },
+
+    errorTitulo: {
+      fontSize: 26,
+      fontWeight: '700',
+      marginBottom: 12,
+      color: '#842029',
+    },
+
+    errorTexto: {
+      fontSize: 15,
+      lineHeight: 22,
+      color: '#555555',
+      marginBottom: 8,
+    },
+
+    errorBoton: {
+      backgroundColor:
+        '#1565C0',
+      borderRadius: 12,
+      paddingVertical: 15,
+      marginTop: 20,
+    },
+
+    errorBotonTexto: {
+      color: '#FFFFFF',
       textAlign: 'center',
       fontWeight: '700',
       fontSize: 16,
