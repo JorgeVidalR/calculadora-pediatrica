@@ -35,6 +35,7 @@ import {
 // ==================================================
 
 export default function EstimarPesoScreen() {
+
   const db =
     useSQLiteContext();
 
@@ -61,9 +62,9 @@ export default function EstimarPesoScreen() {
     sexo,
     setSexo,
   ] =
-    useState<SexoPaciente | null>(
-      null
-    );
+    useState<
+      SexoPaciente | null
+    >(null);
 
   // ------------------------------------------------
   // RESULTADO
@@ -77,6 +78,18 @@ export default function EstimarPesoScreen() {
       ResultadoEstimacionPeso | null
     >(null);
 
+  // ------------------------------------------------
+  // PESO ESTIMADO SOBRE 30 KG
+  // ------------------------------------------------
+
+  const pesoEstimadoSobre30 =
+    resultadoEstimacion !== null &&
+    resultadoEstimacion.estado ===
+      'calculado' &&
+    resultadoEstimacion.pesoKg !==
+      null &&
+    resultadoEstimacion.pesoKg > 30;
+
   // ==================================================
   // CONVERTIR TEXTO A NÚMERO
   // ==================================================
@@ -84,6 +97,7 @@ export default function EstimarPesoScreen() {
   const convertirNumero = (
     valor: string
   ): number => {
+
     if (
       valor.trim() === ''
     ) {
@@ -104,6 +118,7 @@ export default function EstimarPesoScreen() {
 
   const limpiarResultado =
     () => {
+
       setResultadoEstimacion(
         null
       );
@@ -127,6 +142,7 @@ export default function EstimarPesoScreen() {
 
     // Si meses queda vacío,
     // se interpreta como 0.
+
     const meses =
       edadMeses.trim() === ''
         ? 0
@@ -143,6 +159,7 @@ export default function EstimarPesoScreen() {
         anios
       )
     ) {
+
       Alert.alert(
         'Edad inválida',
         'Ingresa los años del paciente utilizando un número entero.'
@@ -160,6 +177,7 @@ export default function EstimarPesoScreen() {
         meses
       )
     ) {
+
       Alert.alert(
         'Meses inválidos',
         'Los meses deben ser un número entero entre 0 y 11.'
@@ -172,6 +190,7 @@ export default function EstimarPesoScreen() {
       meses < 0 ||
       meses > 11
     ) {
+
       Alert.alert(
         'Meses inválidos',
         'Los meses deben estar entre 0 y 11.'
@@ -190,6 +209,7 @@ export default function EstimarPesoScreen() {
         meses
       )
     ) {
+
       setResultadoEstimacion(
         null
       );
@@ -235,6 +255,7 @@ export default function EstimarPesoScreen() {
       if (
         sexo === null
       ) {
+
         Alert.alert(
           'Sexo requerido',
           'Selecciona el sexo del paciente.'
@@ -258,6 +279,7 @@ export default function EstimarPesoScreen() {
         ) ||
         estatura <= 0
       ) {
+
         Alert.alert(
           'Longitud o estatura inválida',
           'Ingresa una longitud o estatura válida en centímetros.'
@@ -297,66 +319,97 @@ export default function EstimarPesoScreen() {
   // ==================================================
 
   const usarPesoEstimado =
-  async () => {
+    async () => {
 
-    if (
-      resultadoEstimacion === null ||
-      resultadoEstimacion.estado !==
-        'calculado' ||
-      resultadoEstimacion.pesoKg ===
-        null
-    ) {
-      Alert.alert(
-        'Peso no disponible',
-        'No existe un peso de referencia calculado para utilizar.'
-      );
+      if (
+        resultadoEstimacion ===
+          null ||
+        resultadoEstimacion.estado !==
+          'calculado' ||
+        resultadoEstimacion.pesoKg ===
+          null
+      ) {
 
-      return;
-    }
+        Alert.alert(
+          'Peso no disponible',
+          'No existe un peso de referencia calculado para utilizar.'
+        );
 
-    const peso =
-      resultadoEstimacion.pesoKg;
+        return;
+      }
 
-    try {
-      // ------------------------------------------
-      // GUARDAR EN HISTORIAL COMO ESTIMADO
-      // ------------------------------------------
+      const peso =
+        resultadoEstimacion.pesoKg;
 
-      await guardarConsulta(
-        db,
-        peso,
-        'estimado'
-      );
-
-      // ------------------------------------------
-      // IR A REANIMACIÓN
-      // ------------------------------------------
-
-      router.push({
-        pathname:
-          '/reanimacion',
-
-        params: {
-          peso:
-            peso.toString(),
-
-          origenPeso:
-            'estimado',
-        },
-      });
-
-    } catch (error) {
-      console.error(
-        'Error al utilizar peso estimado:',
-        error
-      );
+      // --------------------------------------------
+      // CONFIRMACIÓN
+      // --------------------------------------------
 
       Alert.alert(
-        'Error',
-        'No fue posible continuar con el peso estimado.'
+        'Usar peso estimado',
+        `Se utilizarán ${peso} kg para realizar los cálculos clínicos de la aplicación.\n\nEste valor es una estimación de referencia y no corresponde a un peso medido.`,
+        [
+          {
+            text:
+              'Cancelar',
+
+            style:
+              'cancel',
+          },
+
+          {
+            text:
+              'Confirmar',
+
+            onPress:
+              async () => {
+
+                try {
+
+                  // ----------------------------------
+                  // GUARDAR EN HISTORIAL
+                  // ----------------------------------
+
+                  await guardarConsulta(
+                    db,
+                    peso,
+                    'estimado'
+                  );
+
+                  // ----------------------------------
+                  // IR A REANIMACIÓN
+                  // ----------------------------------
+
+                  router.push({
+                    pathname:
+                      '/reanimacion',
+
+                    params: {
+                      peso:
+                        peso.toString(),
+
+                      origenPeso:
+                        'estimado',
+                    },
+                  });
+
+                } catch (error) {
+
+                  console.error(
+                    'Error al utilizar peso estimado:',
+                    error
+                  );
+
+                  Alert.alert(
+                    'Error',
+                    'No fue posible continuar con el peso estimado.'
+                  );
+                }
+              },
+          },
+        ]
       );
-    }
-  };
+    };
 
   // ==================================================
   // DESCRIPCIÓN DEL MÉTODO
@@ -370,6 +423,7 @@ export default function EstimarPesoScreen() {
           ?.metodoReferenciaOMS ===
         'peso-longitud'
       ) {
+
         return (
           'Peso para longitud'
         );
@@ -380,6 +434,7 @@ export default function EstimarPesoScreen() {
           ?.metodoReferenciaOMS ===
         'peso-estatura'
       ) {
+
         return (
           'Peso para estatura'
         );
@@ -390,6 +445,7 @@ export default function EstimarPesoScreen() {
           ?.metodoReferenciaOMS ===
         'imc-edad'
       ) {
+
         return (
           'IMC para la edad + estatura'
         );
@@ -445,6 +501,7 @@ export default function EstimarPesoScreen() {
           styles.advertencia
         }
       >
+
         <Text
           style={
             styles.advertenciaTitulo
@@ -482,6 +539,7 @@ export default function EstimarPesoScreen() {
           Disponible desde 0 años hasta
           17 años y 11 meses.
         </Text>
+
       </View>
 
       {/* ======================================== */}
@@ -511,11 +569,13 @@ export default function EstimarPesoScreen() {
             styles.fila
           }
         >
+
           <View
             style={
               styles.campoMitad
             }
           >
+
             <Text
               style={
                 styles.label
@@ -534,6 +594,7 @@ export default function EstimarPesoScreen() {
               onChangeText={(
                 valor
               ) => {
+
                 setEdadAnios(
                   valor
                 );
@@ -543,6 +604,7 @@ export default function EstimarPesoScreen() {
               keyboardType="number-pad"
               placeholder="Ej: 8"
             />
+
           </View>
 
           <View
@@ -550,6 +612,7 @@ export default function EstimarPesoScreen() {
               styles.campoMitad
             }
           >
+
             <Text
               style={
                 styles.label
@@ -568,6 +631,7 @@ export default function EstimarPesoScreen() {
               onChangeText={(
                 valor
               ) => {
+
                 setEdadMeses(
                   valor
                 );
@@ -586,7 +650,9 @@ export default function EstimarPesoScreen() {
               Si se deja vacío se
               considera 0 meses.
             </Text>
+
           </View>
+
         </View>
 
         {/* -------------------------------------- */}
@@ -607,6 +673,7 @@ export default function EstimarPesoScreen() {
             styles.fila
           }
         >
+
           <Pressable
             style={[
               styles.sexoBoton,
@@ -616,6 +683,7 @@ export default function EstimarPesoScreen() {
                 styles.sexoBotonSeleccionado,
             ]}
             onPress={() => {
+
               setSexo(
                 'femenino'
               );
@@ -623,6 +691,7 @@ export default function EstimarPesoScreen() {
               limpiarResultado();
             }}
           >
+
             <Text
               style={[
                 styles.sexoTexto,
@@ -634,6 +703,7 @@ export default function EstimarPesoScreen() {
             >
               Femenino
             </Text>
+
           </Pressable>
 
           <Pressable
@@ -645,6 +715,7 @@ export default function EstimarPesoScreen() {
                 styles.sexoBotonSeleccionado,
             ]}
             onPress={() => {
+
               setSexo(
                 'masculino'
               );
@@ -652,6 +723,7 @@ export default function EstimarPesoScreen() {
               limpiarResultado();
             }}
           >
+
             <Text
               style={[
                 styles.sexoTexto,
@@ -663,7 +735,9 @@ export default function EstimarPesoScreen() {
             >
               Masculino
             </Text>
+
           </Pressable>
+
         </View>
 
         {/* -------------------------------------- */}
@@ -689,6 +763,7 @@ export default function EstimarPesoScreen() {
           onChangeText={(
             valor
           ) => {
+
             setEstaturaCm(
               valor
             );
@@ -719,6 +794,7 @@ export default function EstimarPesoScreen() {
             calcularPeso
           }
         >
+
           <Text
             style={
               styles.calcularBotonTexto
@@ -726,7 +802,9 @@ export default function EstimarPesoScreen() {
           >
             CALCULAR PESO DE REFERENCIA
           </Text>
+
         </Pressable>
+
       </View>
 
       {/* ======================================== */}
@@ -735,11 +813,13 @@ export default function EstimarPesoScreen() {
 
       {resultadoEstimacion !==
         null && (
+
         <View
           style={
             styles.resultado
           }
         >
+
           <Text
             style={
               styles.resultadoTitulo
@@ -756,7 +836,9 @@ export default function EstimarPesoScreen() {
             'calculado' &&
           resultadoEstimacion.pesoKg !==
             null ? (
+
             <>
+
               <Text
                 style={
                   styles.resultadoEtiqueta
@@ -795,6 +877,7 @@ export default function EstimarPesoScreen() {
                   styles.trazabilidad
                 }
               >
+
                 <Text
                   style={
                     styles.trazabilidadTitulo
@@ -816,7 +899,9 @@ export default function EstimarPesoScreen() {
 
                 {resultadoEstimacion
                   .referenciaOMS && (
+
                   <>
+
                     <Text
                       style={
                         styles.trazabilidadTexto
@@ -855,12 +940,14 @@ export default function EstimarPesoScreen() {
                           .referencia
                       }
                     </Text>
+
                   </>
                 )}
+
               </View>
 
               {/* -------------------------------- */}
-              {/* ADVERTENCIA FINAL */}
+              {/* ADVERTENCIA: PESO ESTIMADO */}
               {/* -------------------------------- */}
 
               <View
@@ -868,6 +955,7 @@ export default function EstimarPesoScreen() {
                   styles.advertenciaResultado
                 }
               >
+
                 <Text
                   style={
                     styles.advertenciaResultadoTexto
@@ -878,7 +966,46 @@ export default function EstimarPesoScreen() {
                   y no corresponde a un
                   peso medido.
                 </Text>
+
               </View>
+
+              {/* -------------------------------- */}
+              {/* ADVERTENCIA: PESO > 30 KG */}
+              {/* -------------------------------- */}
+
+              {pesoEstimadoSobre30 && (
+
+                <View
+                  style={
+                    styles.advertenciaPesoAlto
+                  }
+                >
+
+                  <Text
+                    style={
+                      styles.advertenciaPesoAltoTitulo
+                    }
+                  >
+                    ⚠ PESO SOBRE 30 KG
+                  </Text>
+
+                  <Text
+                    style={
+                      styles.advertenciaPesoAltoTexto
+                    }
+                  >
+                    El peso de referencia
+                    estimado supera los 30 kg.
+                    Este valor puede seguir
+                    utilizándose, pero se
+                    encuentra sobre el rango
+                    pediátrico habitual
+                    definido actualmente en
+                    la aplicación.
+                  </Text>
+
+                </View>
+              )}
 
               {/* -------------------------------- */}
               {/* USAR PESO */}
@@ -892,6 +1019,7 @@ export default function EstimarPesoScreen() {
                   usarPesoEstimado
                 }
               >
+
                 <Text
                   style={
                     styles.usarBotonTexto
@@ -899,14 +1027,19 @@ export default function EstimarPesoScreen() {
                 >
                   USAR ESTE PESO
                 </Text>
+
               </Pressable>
+
             </>
+
           ) : (
+
             // ------------------------------------
             // NO SE PUDO CALCULAR
             // ------------------------------------
 
             <>
+
               <Text
                 style={
                   styles.pendienteTitulo
@@ -928,11 +1061,13 @@ export default function EstimarPesoScreen() {
 
               {resultadoEstimacion
                 .referenciaOMS && (
+
                 <View
                   style={
                     styles.trazabilidad
                   }
                 >
+
                   <Text
                     style={
                       styles.trazabilidadTitulo
@@ -952,10 +1087,13 @@ export default function EstimarPesoScreen() {
                         .version
                     }
                   </Text>
+
                 </View>
               )}
+
             </>
           )}
+
         </View>
       )}
 
@@ -971,6 +1109,7 @@ export default function EstimarPesoScreen() {
           router.back()
         }
       >
+
         <Text
           style={
             styles.volverTexto
@@ -978,7 +1117,9 @@ export default function EstimarPesoScreen() {
         >
           Volver
         </Text>
+
       </Pressable>
+
     </ScrollView>
   );
 }
@@ -1222,7 +1363,7 @@ const styles =
     },
 
     // ------------------------------------------------
-    // ADVERTENCIA RESULTADO
+    // ADVERTENCIA PESO ESTIMADO
     // ------------------------------------------------
 
     advertenciaResultado: {
@@ -1238,6 +1379,34 @@ const styles =
       color: '#664D03',
       lineHeight: 18,
       fontWeight: '600',
+    },
+
+    // ------------------------------------------------
+    // ADVERTENCIA PESO > 30 KG
+    // ------------------------------------------------
+
+    advertenciaPesoAlto: {
+      backgroundColor:
+        '#FDECEC',
+      borderRadius: 8,
+      padding: 12,
+      marginTop: 12,
+      borderWidth: 1,
+      borderColor:
+        '#F5B7B1',
+    },
+
+    advertenciaPesoAltoTitulo: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: '#842029',
+      marginBottom: 5,
+    },
+
+    advertenciaPesoAltoTexto: {
+      fontSize: 12,
+      color: '#842029',
+      lineHeight: 18,
     },
 
     // ------------------------------------------------
