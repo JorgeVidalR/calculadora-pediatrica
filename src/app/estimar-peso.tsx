@@ -297,66 +297,66 @@ export default function EstimarPesoScreen() {
   // ==================================================
 
   const usarPesoEstimado =
-    async () => {
+  async () => {
 
-      if (
-        resultadoEstimacion ===
-          null ||
-        resultadoEstimacion.estado !==
-          'calculado' ||
-        resultadoEstimacion.pesoKg ===
-          null
-      ) {
-        Alert.alert(
-          'Peso no disponible',
-          'No existe un peso de referencia calculado para utilizar.'
-        );
+    if (
+      resultadoEstimacion === null ||
+      resultadoEstimacion.estado !==
+        'calculado' ||
+      resultadoEstimacion.pesoKg ===
+        null
+    ) {
+      Alert.alert(
+        'Peso no disponible',
+        'No existe un peso de referencia calculado para utilizar.'
+      );
 
-        return;
-      }
+      return;
+    }
 
-      const peso =
-        resultadoEstimacion.pesoKg;
+    const peso =
+      resultadoEstimacion.pesoKg;
 
-      try {
-        // ------------------------------------------
-        // GUARDAR EN HISTORIAL
-        // ------------------------------------------
+    try {
+      // ------------------------------------------
+      // GUARDAR EN HISTORIAL COMO ESTIMADO
+      // ------------------------------------------
 
-        await guardarConsulta(
-          db,
-          peso,
-          'estimado'
-        );
+      await guardarConsulta(
+        db,
+        peso,
+        'estimado'
+      );
 
-        // ------------------------------------------
-        // IR A REANIMACIÓN
-        // ------------------------------------------
+      // ------------------------------------------
+      // IR A REANIMACIÓN
+      // ------------------------------------------
 
-        router.push({
-          pathname:
-            '/reanimacion',
+      router.push({
+        pathname:
+          '/reanimacion',
 
-          params: {
-            pesoKg:
-              peso.toString(),
+        params: {
+          peso:
+            peso.toString(),
 
-            origenPeso:
-              'estimado',
-          },
-        });
-      } catch (error) {
-        console.error(
-          'Error al utilizar peso estimado:',
-          error
-        );
+          origenPeso:
+            'estimado',
+        },
+      });
 
-        Alert.alert(
-          'Error',
-          'No fue posible continuar con el peso estimado.'
-        );
-      }
-    };
+    } catch (error) {
+      console.error(
+        'Error al utilizar peso estimado:',
+        error
+      );
+
+      Alert.alert(
+        'Error',
+        'No fue posible continuar con el peso estimado.'
+      );
+    }
+  };
 
   // ==================================================
   // DESCRIPCIÓN DEL MÉTODO
