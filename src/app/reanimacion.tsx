@@ -4,18 +4,6 @@ import {
 } from 'expo-router';
 
 import {
-  calcularDesfibrilacion,
-} from '@/domain/resuscitation/energy';
-
-import {
-  calcularAdrenalina,
-} from '../domain/medications/adrenaline';
-
-import {
-  obtenerEquipamiento,
-} from '@/domain/equipment/equipment';
-
-import {
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -23,6 +11,33 @@ import {
   Text,
   View,
 } from 'react-native';
+
+import {
+  calcularDesfibrilacion,
+} from '@/domain/resuscitation/energy';
+
+import {
+  calcularCardioversion,
+} from '@/domain/resuscitation/cardioversion';
+
+import {
+  calcularAdrenalina,
+} from '../domain/medications/adrenaline';
+
+import {
+  calcularAdrenalinaTet,
+} from '../domain/medications/adrenalineTet';
+
+import {
+  obtenerEquipamiento,
+} from '@/domain/equipment/equipment';
+
+import {
+  obtenerPesoDesdeParametro,
+} from '@/domain/patient/routeWeight';
+
+import PesoInvalidoScreen
+  from '@/components/PesoInvalidoScreen';
 
 import type {
   OrigenPeso,
@@ -40,28 +55,18 @@ export default function ReanimacionScreen() {
 
   const parametros =
     useLocalSearchParams<{
-      peso?: string;
+      peso?: string | string[];
       origenPeso?: OrigenPeso;
     }>();
-
-  // ------------------------------------------------
-  // CONVERTIR PESO
-  // ------------------------------------------------
-
-  const peso =
-    Number(
-      parametros.peso
-    );
 
   // ------------------------------------------------
   // VALIDAR PESO
   // ------------------------------------------------
 
-  const pesoValido =
-    Number.isFinite(
-      peso
-    ) &&
-    peso > 0;
+  const peso =
+    obtenerPesoDesdeParametro(
+      parametros.peso
+    );
 
   // ------------------------------------------------
   // ORIGEN DEL PESO
@@ -72,89 +77,28 @@ export default function ReanimacionScreen() {
       parametros.origenPeso ??
       'medido';
 
-  const pesoEsEstimado =
-    origenPeso ===
-    'estimado';
-
-  const pesoSobreRangoHabitual =
-    pesoValido &&
-    peso > 30;
-
   // ==================================================
   // PROTECCIÓN ANTE PESO INVÁLIDO
   // ==================================================
 
   if (
-    !pesoValido
+    peso === null
   ) {
-
     return (
-      <SafeAreaView
-        style={
-          styles.container
-        }
-      >
-
-        <View
-          style={
-            styles.errorContainer
-          }
-        >
-
-          <Text
-            style={
-              styles.errorTitulo
-            }
-          >
-            Peso no válido
-          </Text>
-
-          <Text
-            style={
-              styles.errorTexto
-            }
-          >
-            No fue posible obtener un
-            peso válido para realizar
-            los cálculos.
-          </Text>
-
-          <Text
-            style={
-              styles.errorTexto
-            }
-          >
-            Por seguridad, no se
-            mostrarán dosis ni valores
-            clínicos.
-          </Text>
-
-          <Pressable
-            style={
-              styles.errorBoton
-            }
-            onPress={() =>
-              router.replace(
-                '/'
-              )
-            }
-          >
-
-            <Text
-              style={
-                styles.errorBotonTexto
-              }
-            >
-              VOLVER AL INICIO
-            </Text>
-
-          </Pressable>
-
-        </View>
-
-      </SafeAreaView>
+      <PesoInvalidoScreen />
     );
   }
+
+  // ------------------------------------------------
+  // ESTADOS DEL PESO
+  // ------------------------------------------------
+
+  const pesoEsEstimado =
+    origenPeso ===
+    'estimado';
+
+  const pesoSobreRangoHabitual =
+    peso > 30;
 
   // ==================================================
   // CÁLCULOS
@@ -162,6 +106,16 @@ export default function ReanimacionScreen() {
 
   const adrenalina =
     calcularAdrenalina(
+      peso
+    );
+
+  const adrenalinaTet =
+    calcularAdrenalinaTet(
+      peso
+    );
+
+  const cardioversion =
+    calcularCardioversion(
       peso
     );
 
@@ -255,11 +209,11 @@ export default function ReanimacionScreen() {
                   styles.advertenciaPesoEstimadoTexto
                 }
               >
-                Los cálculos de esta
-                pantalla utilizan un peso
-                de referencia estimado y
-                no un peso medido
-                directamente al paciente.
+                Los cálculos utilizan un
+                peso de referencia
+                estimado y no un peso
+                medido directamente al
+                paciente.
               </Text>
 
             </View>
@@ -326,7 +280,7 @@ export default function ReanimacionScreen() {
         </Text>
 
         {/* ======================================== */}
-        {/* 1. ADRENALINA */}
+        {/* 1. ADRENALINA IV / IO */}
         {/* ======================================== */}
 
         <View
@@ -354,8 +308,22 @@ export default function ReanimacionScreen() {
                 styles.nombre
               }
             >
-              Adrenalina
+              Adrenalina IV / IO
             </Text>
+
+            <View
+              style={
+                styles.viaPrincipal
+              }
+            >
+              <Text
+                style={
+                  styles.viaPrincipalTexto
+                }
+              >
+                VÍA IV / IO
+              </Text>
+            </View>
 
             <Text
               style={
@@ -364,7 +332,8 @@ export default function ReanimacionScreen() {
             >
               Dosis:{' '}
               {
-                adrenalina.dosisTotalMg.toFixed(
+                formatearNumero(
+                  adrenalina.dosisTotalMg,
                   3
                 )
               }{' '}
@@ -378,7 +347,8 @@ export default function ReanimacionScreen() {
             >
               Volumen:{' '}
               {
-                adrenalina.volumenMl.toFixed(
+                formatearNumero(
+                  adrenalina.volumenMl,
                   2
                 )
               }{' '}
@@ -424,7 +394,138 @@ export default function ReanimacionScreen() {
         </View>
 
         {/* ======================================== */}
-        {/* 2. MASAJE EXTERNO */}
+        {/* 2. ADRENALINA POR TET */}
+        {/* ======================================== */}
+
+        <View
+          style={[
+            styles.tarjeta,
+            styles.tarjetaTet,
+          ]}
+        >
+
+          <Text
+            style={
+              styles.numero
+            }
+          >
+            2
+          </Text>
+
+          <View
+            style={
+              styles.informacion
+            }
+          >
+
+            <Text
+              style={
+                styles.nombre
+              }
+            >
+              Adrenalina por TET
+            </Text>
+
+            <View
+              style={
+                styles.viaTet
+              }
+            >
+              <Text
+                style={
+                  styles.viaTetTexto
+                }
+              >
+                VÍA TET
+              </Text>
+            </View>
+
+            <Text
+              style={
+                styles.dato
+              }
+            >
+              Dosis:{' '}
+              {
+                formatearNumero(
+                  adrenalinaTet.dosisTotalMg,
+                  3
+                )
+              }{' '}
+              mg
+            </Text>
+
+            <Text
+              style={
+                styles.dato
+              }
+            >
+              Volumen:{' '}
+              {
+                formatearNumero(
+                  adrenalinaTet.volumenMl,
+                  2
+                )
+              }{' '}
+              ml
+            </Text>
+
+            <Text
+              style={
+                styles.detalle
+              }
+            >
+              {
+                adrenalinaTet.dosisPorKgMg
+              }{' '}
+              mg/kg
+            </Text>
+
+            <Text
+              style={
+                styles.detalle
+              }
+            >
+              Concentración:{' '}
+              {
+                adrenalinaTet.concentracionMgMl
+              }{' '}
+              mg/ml
+            </Text>
+
+            <Text
+              style={
+                styles.detalle
+              }
+            >
+              Preparación:{' '}
+              {
+                adrenalinaTet.preparacion
+              }
+            </Text>
+
+            <View
+              style={
+                styles.advertenciaTet
+              }
+            >
+              <Text
+                style={
+                  styles.advertenciaTetTexto
+                }
+              >
+                ⚠ No confundir con la
+                dosis de Adrenalina
+                IV / IO.
+              </Text>
+            </View>
+
+          </View>
+
+        </View>
+
+        {/* ======================================== */}
+        {/* 3. MASAJE EXTERNO */}
         {/* ======================================== */}
 
         <View
@@ -438,7 +539,7 @@ export default function ReanimacionScreen() {
               styles.numero
             }
           >
-            2
+            3
           </Text>
 
           <View
@@ -468,7 +569,7 @@ export default function ReanimacionScreen() {
         </View>
 
         {/* ======================================== */}
-        {/* 3. TUBO ENDOTRAQUEAL */}
+        {/* 4. TUBO ENDOTRAQUEAL */}
         {/* ======================================== */}
 
         <View
@@ -482,7 +583,7 @@ export default function ReanimacionScreen() {
               styles.numero
             }
           >
-            3
+            4
           </Text>
 
           <View
@@ -546,7 +647,7 @@ export default function ReanimacionScreen() {
         </View>
 
         {/* ======================================== */}
-        {/* 4. HOJA DE LARINGOSCOPIO */}
+        {/* 5. HOJA DE LARINGOSCOPIO */}
         {/* ======================================== */}
 
         <View
@@ -560,7 +661,7 @@ export default function ReanimacionScreen() {
               styles.numero
             }
           >
-            4
+            5
           </Text>
 
           <View
@@ -624,7 +725,7 @@ export default function ReanimacionScreen() {
         </View>
 
         {/* ======================================== */}
-        {/* 5. DESFIBRILACIÓN */}
+        {/* 6. CARDIOVERSIÓN */}
         {/* ======================================== */}
 
         <View
@@ -638,7 +739,77 @@ export default function ReanimacionScreen() {
               styles.numero
             }
           >
-            5
+            6
+          </Text>
+
+          <View
+            style={
+              styles.informacion
+            }
+          >
+
+            <Text
+              style={
+                styles.nombre
+              }
+            >
+              Cardioversión
+            </Text>
+
+            <Text
+              style={
+                styles.dato
+              }
+            >
+              0,5 J/kg:{' '}
+              {
+                cardioversion.dosis05JouleKg
+              }{' '}
+              J
+            </Text>
+
+            <Text
+              style={
+                styles.dato
+              }
+            >
+              1 J/kg:{' '}
+              {
+                cardioversion.dosis1JouleKg
+              }{' '}
+              J
+            </Text>
+
+            <Text
+              style={
+                styles.detalle
+              }
+            >
+              Valores calculados según
+              peso y regla registrada en
+              la Hoja de PARO.
+            </Text>
+
+          </View>
+
+        </View>
+
+        {/* ======================================== */}
+        {/* 7. DESFIBRILACIÓN */}
+        {/* ======================================== */}
+
+        <View
+          style={
+            styles.tarjeta
+          }
+        >
+
+          <Text
+            style={
+              styles.numero
+            }
+          >
+            7
           </Text>
 
           <View
@@ -685,7 +856,8 @@ export default function ReanimacionScreen() {
               }
             >
               Valores calculados según
-              peso
+              peso y regla registrada en
+              la Hoja de PARO.
             </Text>
 
           </View>
@@ -821,15 +993,27 @@ export default function ReanimacionScreen() {
 }
 
 // ==================================================
+// FORMATEAR NÚMERO
+// ==================================================
+
+function formatearNumero(
+  valor: number,
+  decimales: number
+): string {
+
+  return Number(
+    valor.toFixed(
+      decimales
+    )
+  ).toString();
+}
+
+// ==================================================
 // ESTILOS
 // ==================================================
 
 const styles =
   StyleSheet.create({
-
-    // ------------------------------------------------
-    // PANTALLA
-    // ------------------------------------------------
 
     container: {
       flex: 1,
@@ -840,11 +1024,8 @@ const styles =
     contenido: {
       padding: 24,
       paddingTop: 60,
+      paddingBottom: 40,
     },
-
-    // ------------------------------------------------
-    // TÍTULO
-    // ------------------------------------------------
 
     titulo: {
       fontSize: 28,
@@ -876,7 +1057,7 @@ const styles =
     },
 
     // ------------------------------------------------
-    // ADVERTENCIA PESO ESTIMADO
+    // PESO ESTIMADO
     // ------------------------------------------------
 
     advertenciaPesoEstimado: {
@@ -904,7 +1085,7 @@ const styles =
     },
 
     // ------------------------------------------------
-    // ADVERTENCIA PESO SOBRE 30 KG
+    // PESO > 30 KG
     // ------------------------------------------------
 
     advertenciaPesoAlto: {
@@ -955,7 +1136,13 @@ const styles =
       padding: 16,
       marginBottom: 12,
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
+    },
+
+    tarjetaTet: {
+      borderWidth: 1,
+      borderColor:
+        '#E0A800',
     },
 
     numero: {
@@ -971,7 +1158,7 @@ const styles =
 
     nombre: {
       fontSize: 18,
-      fontWeight: '600',
+      fontWeight: '700',
     },
 
     dato: {
@@ -993,7 +1180,64 @@ const styles =
     },
 
     // ------------------------------------------------
-    // EQUIPAMIENTO
+    // VÍA IV / IO
+    // ------------------------------------------------
+
+    viaPrincipal: {
+      alignSelf: 'flex-start',
+      backgroundColor:
+        '#E8F1FB',
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      marginTop: 8,
+      marginBottom: 3,
+    },
+
+    viaPrincipalTexto: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: '#1565C0',
+    },
+
+    // ------------------------------------------------
+    // VÍA TET
+    // ------------------------------------------------
+
+    viaTet: {
+      alignSelf: 'flex-start',
+      backgroundColor:
+        '#FFF3CD',
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      marginTop: 8,
+      marginBottom: 3,
+    },
+
+    viaTetTexto: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: '#664D03',
+    },
+
+    advertenciaTet: {
+      backgroundColor:
+        '#FFF3CD',
+      borderRadius: 8,
+      padding: 10,
+      marginTop: 12,
+    },
+
+    advertenciaTetTexto: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: '#664D03',
+      fontWeight: '600',
+    },
+
+    // ------------------------------------------------
+    // BOTONES
     // ------------------------------------------------
 
     botonEquipamiento: {
@@ -1010,10 +1254,6 @@ const styles =
       fontWeight: '700',
       fontSize: 16,
     },
-
-    // ------------------------------------------------
-    // MEDICAMENTOS
-    // ------------------------------------------------
 
     botonMedicamentos: {
       marginTop: 12,
@@ -1033,10 +1273,6 @@ const styles =
       fontSize: 16,
     },
 
-    // ------------------------------------------------
-    // INFUSIONES
-    // ------------------------------------------------
-
     botonInfusiones: {
       marginTop: 12,
       backgroundColor:
@@ -1055,10 +1291,6 @@ const styles =
       fontSize: 16,
     },
 
-    // ------------------------------------------------
-    // VOLVER
-    // ------------------------------------------------
-
     botonVolver: {
       marginTop: 24,
       borderWidth: 1,
@@ -1070,46 +1302,6 @@ const styles =
 
     textoVolver: {
       color: '#1565C0',
-      textAlign: 'center',
-      fontWeight: '700',
-      fontSize: 16,
-    },
-
-    // ------------------------------------------------
-    // ERROR DE PESO
-    // ------------------------------------------------
-
-    errorContainer: {
-      flex: 1,
-      justifyContent:
-        'center',
-      padding: 24,
-    },
-
-    errorTitulo: {
-      fontSize: 26,
-      fontWeight: '700',
-      marginBottom: 12,
-      color: '#842029',
-    },
-
-    errorTexto: {
-      fontSize: 15,
-      lineHeight: 22,
-      color: '#555555',
-      marginBottom: 8,
-    },
-
-    errorBoton: {
-      backgroundColor:
-        '#1565C0',
-      borderRadius: 12,
-      paddingVertical: 15,
-      marginTop: 20,
-    },
-
-    errorBotonTexto: {
-      color: '#FFFFFF',
       textAlign: 'center',
       fontWeight: '700',
       fontSize: 16,

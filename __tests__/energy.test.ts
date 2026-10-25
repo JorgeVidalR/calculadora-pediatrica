@@ -5,9 +5,12 @@ import {
 } from '@jest/globals';
 
 import {
-  calcularCardioversion,
   calcularDesfibrilacion,
 } from '../src/domain/resuscitation/energy';
+
+import {
+  calcularCardioversion,
+} from '../src/domain/resuscitation/cardioversion';
 
 describe('Energía para reanimación', () => {
   test('desfibrilación para 5 kg', () => {

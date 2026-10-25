@@ -1,35 +1,40 @@
+// ==================================================
+// RESULTADO DE DESFIBRILACIÓN
+// ==================================================
+
 export interface ResultadoDesfibrilacion {
-  pesoKg: number;
   dosis2JouleKg: number;
   dosis4JouleKg: number;
 }
 
-export interface ResultadoCardioversion {
-  pesoKg: number;
-  dosis05JouleKg: number;
-  dosis1JouleKg: number;
-}
-
-function truncarComoExcel(valor: number): number {
-  return Math.floor(valor);
-}
+// ==================================================
+// CALCULAR DESFIBRILACIÓN
+// ==================================================
 
 export function calcularDesfibrilacion(
   pesoKg: number
 ): ResultadoDesfibrilacion {
-  return {
-    pesoKg,
-    dosis2JouleKg: truncarComoExcel(2 * pesoKg),
-    dosis4JouleKg: truncarComoExcel(4 * pesoKg),
-  };
-}
 
-export function calcularCardioversion(
-  pesoKg: number
-): ResultadoCardioversion {
+  // La Hoja de PARO utiliza:
+  //
+  // INT(2 * Peso)
+  // INT(4 * Peso)
+  //
+  // Por lo tanto se elimina
+  // la parte decimal.
+
+  const dosis2JouleKg =
+    Math.trunc(
+      pesoKg * 2
+    );
+
+  const dosis4JouleKg =
+    Math.trunc(
+      pesoKg * 4
+    );
+
   return {
-    pesoKg,
-    dosis05JouleKg: truncarComoExcel(0.5 * pesoKg),
-    dosis1JouleKg: truncarComoExcel(pesoKg),
+    dosis2JouleKg,
+    dosis4JouleKg,
   };
 }

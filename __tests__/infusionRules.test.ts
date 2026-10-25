@@ -6,15 +6,25 @@ import {
 
 import {
   calcularInfusiones,
+} from '../src/domain/infusions/infusionRules';
+
+import type {
   ResultadoInfusion,
 } from '../src/domain/infusions/infusionRules';
+
+// ==================================================
+// FUNCIÓN AUXILIAR
+// ==================================================
 
 function obtenerInfusion(
   pesoKg: number,
   nombre: string
 ): ResultadoInfusion {
+
   const infusiones =
-    calcularInfusiones(pesoKg);
+    calcularInfusiones(
+      pesoKg
+    );
 
   const infusion =
     infusiones.find(
@@ -31,17 +41,22 @@ function obtenerInfusion(
   return infusion;
 }
 
+// ==================================================
+// TESTS
+// ==================================================
+
 describe(
   'Infusiones continuas según Hoja de PARO',
   () => {
 
-    // --------------------------------------------------
+    // ==================================================
     // NORADRENALINA
-    // --------------------------------------------------
+    // ==================================================
 
     test(
       'Noradrenalina calcula correctamente para 5 kg',
       () => {
+
         const resultado =
           obtenerInfusion(
             5,
@@ -50,29 +65,38 @@ describe(
 
         expect(
           resultado.factorPeso
-        ).toBe(0.3);
+        ).toBe(
+          0.3
+        );
 
         expect(
           resultado.cantidadPreparacion
-        ).toBeCloseTo(1.5);
+        ).toBeCloseTo(
+          1.5
+        );
 
         expect(
           resultado.dosisA1MlHr
-        ).toBeCloseTo(0.1);
+        ).toBeCloseTo(
+          0.1
+        );
 
         expect(
           resultado.estado
-        ).toBe('calculable');
+        ).toBe(
+          'calculable'
+        );
       }
     );
 
-    // --------------------------------------------------
-    // GRUPO QUE COMPARTE REGLA x6
-    // --------------------------------------------------
+    // ==================================================
+    // DOBUTAMINA
+    // ==================================================
 
     test(
       'Dobutamina calcula 30 mg para 5 kg',
       () => {
+
         const resultado =
           obtenerInfusion(
             5,
@@ -80,67 +104,222 @@ describe(
           );
 
         expect(
+          resultado.estado
+        ).toBe(
+          'calculable'
+        );
+
+        expect(
           resultado.factorPeso
-        ).toBe(6);
+        ).toBe(
+          6
+        );
 
         expect(
           resultado.cantidadPreparacion
-        ).toBe(30);
+        ).toBe(
+          30
+        );
 
         expect(
+          resultado.unidadPreparacion
+        ).toBe(
+          'mg'
+        );
+
+        // La Hoja de PARO no
+        // especifica volumen para
+        // Dobutamina.
+        expect(
           resultado.volumenPreparacionMl
-        ).toBe(50);
+        ).toBeNull();
+
+        expect(
+          resultado.solucion
+        ).toBe(
+          'Fisiológico o Glucosado 5%'
+        );
 
         expect(
           resultado.dosisA1MlHr
-        ).toBe(2);
+        ).toBe(
+          2
+        );
+
+        expect(
+          resultado.unidadDosis
+        ).toBe(
+          'mcg/kg/min'
+        );
+
+        expect(
+          resultado.rangoDosis
+        ).toBe(
+          '2 - 20'
+        );
       }
     );
+
+    // ==================================================
+    // REGLA x6
+    // ==================================================
 
     test(
-      'los cinco medicamentos comparten la regla x6',
+      'solo Dobutamina utiliza la regla x6 registrada en la Hoja de PARO',
       () => {
-        const nombres = [
-          'Dobutamina',
-          'Dopamina',
-          'Ketamina (Sedación)',
-          'Midazolam',
-          'Vecuronio',
-        ];
 
-        for (const nombre of nombres) {
-          const resultado =
-            obtenerInfusion(
-              5,
-              nombre
-            );
+        const infusiones =
+          calcularInfusiones(
+            5
+          );
 
-          expect(
-            resultado.factorPeso
-          ).toBe(6);
+        const dobutamina =
+          infusiones.find(
+            (infusion) =>
+              infusion.nombre ===
+              'Dobutamina'
+          );
 
-          expect(
-            resultado.cantidadPreparacion
-          ).toBe(30);
+        const dopamina =
+          infusiones.find(
+            (infusion) =>
+              infusion.nombre ===
+              'Dopamina'
+          );
 
-          expect(
-            resultado.volumenPreparacionMl
-          ).toBe(50);
+        const ketamina =
+          infusiones.find(
+            (infusion) =>
+              infusion.nombre ===
+              'Ketamina (Sedación)'
+          );
 
-          expect(
-            resultado.dosisA1MlHr
-          ).toBe(2);
-        }
+        const midazolam =
+          infusiones.find(
+            (infusion) =>
+              infusion.nombre ===
+              'Midazolam'
+          );
+
+        const vecuronio =
+          infusiones.find(
+            (infusion) =>
+              infusion.nombre ===
+              'Vecuronio'
+          );
+
+        // ----------------------------------------------
+        // DOBUTAMINA
+        // ----------------------------------------------
+
+        expect(
+          dobutamina?.estado
+        ).toBe(
+          'calculable'
+        );
+
+        expect(
+          dobutamina?.factorPeso
+        ).toBe(
+          6
+        );
+
+        expect(
+          dobutamina?.cantidadPreparacion
+        ).toBe(
+          30
+        );
+
+        // ----------------------------------------------
+        // DOPAMINA
+        // ----------------------------------------------
+
+        expect(
+          dopamina?.estado
+        ).toBe(
+          'informativa'
+        );
+
+        expect(
+          dopamina?.factorPeso
+        ).toBeNull();
+
+        expect(
+          dopamina?.cantidadPreparacion
+        ).toBeNull();
+
+        // ----------------------------------------------
+        // KETAMINA SEDACIÓN
+        // ----------------------------------------------
+
+        expect(
+          ketamina?.estado
+        ).toBe(
+          'informativa'
+        );
+
+        expect(
+          ketamina?.factorPeso
+        ).toBeNull();
+
+        expect(
+          ketamina?.cantidadPreparacion
+        ).toBeNull();
+
+        // ----------------------------------------------
+        // MIDAZOLAM
+        // ----------------------------------------------
+
+        expect(
+          midazolam?.estado
+        ).toBe(
+          'informativa'
+        );
+
+        expect(
+          midazolam?.factorPeso
+        ).toBeNull();
+
+        expect(
+          midazolam?.cantidadPreparacion
+        ).toBeNull();
+
+        // ----------------------------------------------
+        // VECURONIO
+        // ----------------------------------------------
+
+        expect(
+          vecuronio?.estado
+        ).toBe(
+          'informativa'
+        );
+
+        expect(
+          vecuronio?.factorPeso
+        ).toBeNull();
+
+        expect(
+          vecuronio?.cantidadPreparacion
+        ).toBeNull();
+
+        // Este dato sí está
+        // especificado en la planilla.
+        expect(
+          vecuronio?.volumenPreparacionMl
+        ).toBe(
+          50
+        );
       }
     );
 
-    // --------------------------------------------------
+    // ==================================================
     // KETAMINA ANESTESIA
-    // --------------------------------------------------
+    // ==================================================
 
     test(
       'Ketamina anestesia calcula 75 mg para 5 kg',
       () => {
+
         const resultado =
           obtenerInfusion(
             5,
@@ -149,25 +328,38 @@ describe(
 
         expect(
           resultado.factorPeso
-        ).toBe(15);
+        ).toBe(
+          15
+        );
 
         expect(
           resultado.cantidadPreparacion
-        ).toBe(75);
+        ).toBe(
+          75
+        );
 
         expect(
           resultado.dosisA1MlHr
-        ).toBe(5);
+        ).toBe(
+          5
+        );
+
+        expect(
+          resultado.estado
+        ).toBe(
+          'calculable'
+        );
       }
     );
 
-    // --------------------------------------------------
+    // ==================================================
     // DEXMEDETOMIDINA
-    // --------------------------------------------------
+    // ==================================================
 
     test(
       'Dexmedetomidina calcula 250 mcg para 5 kg',
       () => {
+
         const resultado =
           obtenerInfusion(
             5,
@@ -176,26 +368,40 @@ describe(
 
         expect(
           resultado.factorPeso
-        ).toBe(50);
+        ).toBe(
+          50
+        );
 
         expect(
           resultado.cantidadPreparacion
-        ).toBe(250);
+        ).toBe(
+          250
+        );
 
         expect(
           resultado.dosisA1MlHr
-        ).toBe(1);
+        ).toBe(
+          1
+        );
       }
     );
 
-    // --------------------------------------------------
+    // ==================================================
     // FENTANILO
-    // Caso frontera 25 / 26 kg
-    // --------------------------------------------------
+    // ==================================================
+    //
+    // <= 25 kg:
+    // x200
+    //
+    // > 25 kg:
+    // sin diluir
+    //
+    // ==================================================
 
     test(
-      'Fentanilo usa regla pediátrica hasta 25 kg',
+      'Fentanilo usa preparación x200 exactamente a 25 kg',
       () => {
+
         const resultado =
           obtenerInfusion(
             25,
@@ -203,37 +409,72 @@ describe(
           );
 
         expect(
+          resultado.estado
+        ).toBe(
+          'calculable'
+        );
+
+        expect(
           resultado.factorPeso
-        ).toBe(200);
+        ).toBe(
+          200
+        );
 
         expect(
           resultado.cantidadPreparacion
-        ).toBe(5000);
+        ).toBe(
+          5000
+        );
+
+        expect(
+          resultado.unidadPreparacion
+        ).toBe(
+          'mcg'
+        );
 
         expect(
           resultado.volumenPreparacionMl
-        ).toBe(50);
+        ).toBe(
+          50
+        );
 
         expect(
           resultado.dosisA1MlHr
-        ).toBe(2);
+        ).toBe(
+          2
+        );
 
         expect(
           resultado.unidadDosis
-        ).toBe('mcg/kg/hr');
+        ).toBe(
+          'mcg/kg/hr'
+        );
+
+        expect(
+          resultado.rangoDosis
+        ).toBe(
+          '2 - 4'
+        );
       }
     );
 
     test(
-      'Fentanilo cambia de regla sobre 25 kg',
+      'Fentanilo cambia a la regla sobre 25 kg',
       () => {
+
         const resultado =
           obtenerInfusion(
-            26,
+            25.1,
             'Fentanilo'
           );
 
         expect(
+          resultado.estado
+        ).toBe(
+          'calculable'
+        );
+
+        expect(
           resultado.factorPeso
         ).toBeNull();
 
@@ -243,26 +484,46 @@ describe(
 
         expect(
           resultado.dosisA1MlHr
-        ).toBe(50);
+        ).toBe(
+          50
+        );
 
         expect(
           resultado.unidadDosis
-        ).toBe('mcg/hr');
+        ).toBe(
+          'mcg/hr'
+        );
 
         expect(
           resultado.rangoDosis
-        ).toBe('50 - 100');
+        ).toBe(
+          '50 - 100'
+        );
+
+        expect(
+          resultado.observacion
+        ).toContain(
+          'sin diluir'
+        );
       }
     );
 
-    // --------------------------------------------------
+    // ==================================================
     // MILRINONA
-    // Caso frontera 30 / 31 kg
-    // --------------------------------------------------
+    // ==================================================
+    //
+    // <=30 kg:
+    // 50 ml / 0.5
+    //
+    // >30 kg:
+    // 100 ml / 0.25
+    //
+    // ==================================================
 
     test(
-      'Milrinona usa preparación de 50 ml hasta 30 kg',
+      'Milrinona utiliza 50 ml y 0.5 exactamente a 30 kg',
       () => {
+
         const resultado =
           obtenerInfusion(
             30,
@@ -271,52 +532,74 @@ describe(
 
         expect(
           resultado.cantidadPreparacion
-        ).toBeCloseTo(45);
+        ).toBeCloseTo(
+          45
+        );
 
         expect(
           resultado.volumenPreparacionMl
-        ).toBe(50);
+        ).toBe(
+          50
+        );
 
         expect(
           resultado.dosisA1MlHr
-        ).toBeCloseTo(0.5);
+        ).toBeCloseTo(
+          0.5
+        );
       }
     );
 
     test(
-      'Milrinona cambia preparación sobre 30 kg',
+      'Milrinona cambia a 100 ml y 0.25 sobre 30 kg',
       () => {
+
         const resultado =
           obtenerInfusion(
-            31,
+            30.1,
             'Milrinona'
           );
 
         expect(
           resultado.cantidadPreparacion
-        ).toBeCloseTo(46.5);
+        ).toBeCloseTo(
+          45.2
+        );
 
         expect(
           resultado.volumenPreparacionMl
-        ).toBe(100);
+        ).toBe(
+          100
+        );
 
         expect(
           resultado.dosisA1MlHr
-        ).toBeCloseTo(0.25);
+        ).toBeCloseTo(
+          0.25
+        );
       }
     );
 
-    // --------------------------------------------------
+    // ==================================================
     // NITROPRUSIATO
+    // ==================================================
     //
-    // Importante:
-    // el Excel tiene comportamiento particular
-    // exactamente en 30 kg.
-    // --------------------------------------------------
+    // Volumen:
+    //
+    // <=30 kg = 50 ml
+    // >30 kg  = 100 ml
+    //
+    // Dosis a 1 ml/hr:
+    //
+    // <30 kg  = 1
+    // >=30 kg = 0.5
+    //
+    // ==================================================
 
     test(
       'Nitroprusiato usa regla inferior bajo 30 kg',
       () => {
+
         const resultado =
           obtenerInfusion(
             29,
@@ -325,17 +608,22 @@ describe(
 
         expect(
           resultado.volumenPreparacionMl
-        ).toBe(50);
+        ).toBe(
+          50
+        );
 
         expect(
           resultado.dosisA1MlHr
-        ).toBe(1);
+        ).toBe(
+          1
+        );
       }
     );
 
     test(
-      'Nitroprusiato reproduce la condición del Excel exactamente en 30 kg',
+      'Nitroprusiato reproduce la condición particular exactamente a 30 kg',
       () => {
+
         const resultado =
           obtenerInfusion(
             30,
@@ -344,83 +632,187 @@ describe(
 
         expect(
           resultado.volumenPreparacionMl
-        ).toBe(50);
+        ).toBe(
+          50
+        );
 
         expect(
           resultado.dosisA1MlHr
-        ).toBeCloseTo(0.5);
+        ).toBeCloseTo(
+          0.5
+        );
       }
     );
 
     test(
-      'Nitroprusiato usa 100 ml sobre 30 kg',
+      'Nitroprusiato utiliza 100 ml sobre 30 kg',
       () => {
+
         const resultado =
           obtenerInfusion(
-            31,
+            30.1,
             'Nitroprusiato'
           );
 
         expect(
           resultado.volumenPreparacionMl
-        ).toBe(100);
+        ).toBe(
+          100
+        );
 
         expect(
           resultado.dosisA1MlHr
-        ).toBeCloseTo(0.5);
+        ).toBeCloseTo(
+          0.5
+        );
       }
     );
 
-    // --------------------------------------------------
+    // ==================================================
     // PROPOFOL
-    // --------------------------------------------------
+    // ==================================================
 
     test(
-      'Propofol 1% calcula dosis según peso',
+      'Propofol 1 y 2 por ciento calculan correctamente para 10 kg',
       () => {
-        const resultado =
+
+        const propofol1 =
           obtenerInfusion(
-            5,
+            10,
             'Propofol 1%'
           );
 
-        expect(
-          resultado.dosisA1MlHr
-        ).toBeCloseTo(2);
-      }
-    );
-
-    test(
-      'Propofol 2% calcula dosis según peso',
-      () => {
-        const resultado =
+        const propofol2 =
           obtenerInfusion(
-            5,
+            10,
             'Propofol 2%'
           );
 
+        // 10 / 10 = 1
         expect(
-          resultado.dosisA1MlHr
-        ).toBeCloseTo(4);
+          propofol1.dosisA1MlHr
+        ).toBe(
+          1
+        );
+
+        // 20 / 10 = 2
+        expect(
+          propofol2.dosisA1MlHr
+        ).toBe(
+          2
+        );
+
+        // La indicación está
+        // registrada en Propofol 1%.
+        expect(
+          propofol1.solucion
+        ).toBe(
+          'Sin diluir'
+        );
+
+        // No se extrapola a
+        // Propofol 2%.
+        expect(
+          propofol2.solucion
+        ).toBeNull();
       }
     );
 
-    // --------------------------------------------------
+    // ==================================================
     // PROSTAGLANDINA E1
-    // --------------------------------------------------
+    // ==================================================
 
     test(
       'Prostaglandina E1 permanece bloqueada',
       () => {
+
         const resultado =
           obtenerInfusion(
-            5,
+            10,
             'Prostaglandina E1'
           );
 
         expect(
           resultado.estado
-        ).toBe('bloqueada');
+        ).toBe(
+          'bloqueada'
+        );
+
+        // No se utiliza ningún factor
+        // hasta resolver x30 / x60.
+        expect(
+          resultado.factorPeso
+        ).toBeNull();
+
+        expect(
+          resultado.cantidadPreparacion
+        ).toBeNull();
+
+        // Datos que sí coinciden
+        // entre las referencias.
+        expect(
+          resultado.volumenPreparacionMl
+        ).toBe(
+          50
+        );
+
+        expect(
+          resultado.solucion
+        ).toBe(
+          'Fisiológico'
+        );
+
+        expect(
+          resultado.dosisA1MlHr
+        ).toBe(
+          0.01
+        );
+
+        expect(
+          resultado.unidadDosis
+        ).toBe(
+          'mcg/kg/min'
+        );
+
+        expect(
+          resultado.rangoDosis
+        ).toBe(
+          '0,01 - 0,05'
+        );
+
+        expect(
+          resultado.observacion
+        ).toContain(
+          'x30'
+        );
+
+        expect(
+          resultado.observacion
+        ).toContain(
+          'x60'
+        );
+      }
+    );
+
+    // ==================================================
+    // ADRENALINA DE INFUSIÓN
+    // ==================================================
+
+    test(
+      'Adrenalina de infusión permanece informativa',
+      () => {
+
+        const resultado =
+          obtenerInfusion(
+            5,
+            'Adrenalina'
+          );
+
+        expect(
+          resultado.estado
+        ).toBe(
+          'informativa'
+        );
 
         expect(
           resultado.factorPeso
@@ -431,41 +823,27 @@ describe(
         ).toBeNull();
 
         expect(
-          resultado.observacion
-        ).toContain('x30');
+          resultado.solucion
+        ).toBe(
+          'Fisiológico'
+        );
 
         expect(
-          resultado.observacion
-        ).toContain('x60');
+          resultado.rangoDosis
+        ).toBe(
+          '0,05 - 2'
+        );
       }
     );
 
-    // --------------------------------------------------
-    // FILAS INFORMATIVAS
-    // --------------------------------------------------
-
-    test(
-      'Adrenalina de infusión permanece informativa',
-      () => {
-        const resultado =
-          obtenerInfusion(
-            5,
-            'Adrenalina'
-          );
-
-        expect(
-          resultado.estado
-        ).toBe('informativa');
-
-        expect(
-          resultado.cantidadPreparacion
-        ).toBeNull();
-      }
-    );
+    // ==================================================
+    // ISUPREL
+    // ==================================================
 
     test(
       'Isuprel permanece informativa',
       () => {
+
         const resultado =
           obtenerInfusion(
             5,
@@ -474,11 +852,209 @@ describe(
 
         expect(
           resultado.estado
-        ).toBe('informativa');
+        ).toBe(
+          'informativa'
+        );
+
+        expect(
+          resultado.factorPeso
+        ).toBeNull();
+
+        expect(
+          resultado.cantidadPreparacion
+        ).toBeNull();
 
         expect(
           resultado.rangoDosis
-        ).toBe('0,05 - 0,5');
+        ).toBe(
+          '0,05 - 0,5'
+        );
+      }
+    );
+
+    // ==================================================
+    // DOPAMINA
+    // ==================================================
+
+    test(
+      'Dopamina permanece informativa',
+      () => {
+
+        const resultado =
+          obtenerInfusion(
+            5,
+            'Dopamina'
+          );
+
+        expect(
+          resultado.estado
+        ).toBe(
+          'informativa'
+        );
+
+        expect(
+          resultado.factorPeso
+        ).toBeNull();
+
+        expect(
+          resultado.cantidadPreparacion
+        ).toBeNull();
+
+        expect(
+          resultado.rangoDosis
+        ).toBe(
+          '2 - 20'
+        );
+      }
+    );
+
+    // ==================================================
+    // KETAMINA SEDACIÓN
+    // ==================================================
+
+    test(
+      'Ketamina sedación permanece informativa',
+      () => {
+
+        const resultado =
+          obtenerInfusion(
+            5,
+            'Ketamina (Sedación)'
+          );
+
+        expect(
+          resultado.estado
+        ).toBe(
+          'informativa'
+        );
+
+        expect(
+          resultado.factorPeso
+        ).toBeNull();
+
+        expect(
+          resultado.cantidadPreparacion
+        ).toBeNull();
+
+        expect(
+          resultado.rangoDosis
+        ).toBe(
+          '2 - 6'
+        );
+      }
+    );
+
+    // ==================================================
+    // MIDAZOLAM
+    // ==================================================
+
+    test(
+      'Midazolam permanece informativo',
+      () => {
+
+        const resultado =
+          obtenerInfusion(
+            5,
+            'Midazolam'
+          );
+
+        expect(
+          resultado.estado
+        ).toBe(
+          'informativa'
+        );
+
+        expect(
+          resultado.factorPeso
+        ).toBeNull();
+
+        expect(
+          resultado.cantidadPreparacion
+        ).toBeNull();
+
+        expect(
+          resultado.rangoDosis
+        ).toBe(
+          '2 - 4'
+        );
+      }
+    );
+
+    // ==================================================
+    // VECURONIO
+    // ==================================================
+
+    test(
+      'Vecuronio conserva 50 ml pero no inventa factor de preparación',
+      () => {
+
+        const resultado =
+          obtenerInfusion(
+            5,
+            'Vecuronio'
+          );
+
+        expect(
+          resultado.estado
+        ).toBe(
+          'informativa'
+        );
+
+        expect(
+          resultado.factorPeso
+        ).toBeNull();
+
+        expect(
+          resultado.cantidadPreparacion
+        ).toBeNull();
+
+        expect(
+          resultado.volumenPreparacionMl
+        ).toBe(
+          50
+        );
+
+        expect(
+          resultado.rangoDosis
+        ).toBe(
+          '1 - 3'
+        );
+      }
+    );
+
+    // ==================================================
+    // ROCURONIO
+    // ==================================================
+
+    test(
+      'Rocuronio permanece informativo',
+      () => {
+
+        const resultado =
+          obtenerInfusion(
+            5,
+            'Rocuronio'
+          );
+
+        expect(
+          resultado.estado
+        ).toBe(
+          'informativa'
+        );
+
+        expect(
+          resultado.factorPeso
+        ).toBeNull();
+
+        expect(
+          resultado.cantidadPreparacion
+        ).toBeNull();
+
+        expect(
+          resultado.rangoDosis
+        ).toBe(
+          '5 - 15'
+        );
       }
     );
   }

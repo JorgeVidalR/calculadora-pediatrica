@@ -1,5 +1,11 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import {
+  router,
+  useLocalSearchParams,
+} from 'expo-router';
+
+import {
+  useState,
+} from 'react';
 
 import {
   Pressable,
@@ -11,237 +17,525 @@ import {
   View,
 } from 'react-native';
 
-import { calcularMedicamentos } from '../domain/medications/medicationRules';
+import {
+  calcularMedicamentos,
+} from '../domain/medications/medicationRules';
 
-import PesoPacienteBanner from '@/components/PesoPacienteBanner';
+import PesoPacienteBanner
+  from '@/components/PesoPacienteBanner';
+
+import PesoInvalidoScreen
+  from '@/components/PesoInvalidoScreen';
+
+import {
+  obtenerPesoDesdeParametro,
+} from '@/domain/patient/routeWeight';
 
 import type {
   OrigenPeso,
 } from '@/domain/patient/weightOrigin';
 
+// ==================================================
+// PANTALLA
+// ==================================================
+
 export default function MedicamentosScreen() {
+
+  // ------------------------------------------------
+  // PARÁMETROS
+  // ------------------------------------------------
+
   const parametros =
-  useLocalSearchParams<{
-    peso: string;
-    origenPeso?: OrigenPeso;
-  }>();
+    useLocalSearchParams<{
+      peso?: string | string[];
+      origenPeso?: OrigenPeso;
+    }>();
 
-  const peso = Number(
-    parametros.peso
-  );
+  // ------------------------------------------------
+  // VALIDAR PESO
+  // ------------------------------------------------
 
-  const origenPeso: OrigenPeso =
-    parametros.origenPeso ??
-    'medido';
-
-  const [busqueda, setBusqueda] = useState('');
-
-  const medicamentos = calcularMedicamentos(peso);
-
-  const medicamentosFiltrados =
-    medicamentos.filter((medicamento) =>
-      medicamento.nombre
-        .toLowerCase()
-        .includes(busqueda.toLowerCase())
+  const peso =
+    obtenerPesoDesdeParametro(
+      parametros.peso
     );
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.contenido}>
+  // ------------------------------------------------
+  // ORIGEN DEL PESO
+  // ------------------------------------------------
 
-        <Text style={styles.titulo}>
+  const origenPeso:
+    OrigenPeso =
+      parametros.origenPeso ??
+      'medido';
+
+  // ------------------------------------------------
+  // BUSCADOR
+  // ------------------------------------------------
+
+  const [
+    busqueda,
+    setBusqueda,
+  ] =
+    useState('');
+
+  // ==================================================
+  // PROTECCIÓN ANTE PESO INVÁLIDO
+  // ==================================================
+
+  if (
+    peso === null
+  ) {
+    return (
+      <PesoInvalidoScreen />
+    );
+  }
+
+  // ==================================================
+  // CALCULAR MEDICAMENTOS
+  // ==================================================
+
+  // Solo se ejecuta después de comprobar
+  // que el peso es válido.
+
+  const medicamentos =
+    calcularMedicamentos(
+      peso
+    );
+
+  // ------------------------------------------------
+  // FILTRAR MEDICAMENTOS
+  // ------------------------------------------------
+
+  const medicamentosFiltrados =
+    medicamentos.filter(
+      (
+        medicamento
+      ) =>
+        medicamento.nombre
+          .toLowerCase()
+          .includes(
+            busqueda.toLowerCase()
+          )
+    );
+
+  // ==================================================
+  // INTERFAZ
+  // ==================================================
+
+  return (
+    <SafeAreaView
+      style={
+        styles.container
+      }
+    >
+
+      <ScrollView
+        contentContainerStyle={
+          styles.contenido
+        }
+        keyboardShouldPersistTaps="handled"
+      >
+
+        {/* ======================================== */}
+        {/* TÍTULO */}
+        {/* ======================================== */}
+
+        <Text
+          style={
+            styles.titulo
+          }
+        >
           Medicamentos
         </Text>
 
+        {/* ======================================== */}
+        {/* PESO DEL PACIENTE */}
+        {/* ======================================== */}
+
         <PesoPacienteBanner
-          pesoKg={peso}
-          origenPeso={origenPeso}
+          pesoKg={
+            peso
+          }
+          origenPeso={
+            origenPeso
+          }
         />
 
+        {/* ======================================== */}
+        {/* BUSCADOR */}
+        {/* ======================================== */}
+
         <TextInput
-          style={styles.buscador}
-          value={busqueda}
-          onChangeText={setBusqueda}
+          style={
+            styles.buscador
+          }
+          value={
+            busqueda
+          }
+          onChangeText={
+            setBusqueda
+          }
           placeholder="Buscar medicamento..."
         />
 
-        {medicamentosFiltrados.map((medicamento) => (
-          <View
-            key={medicamento.nombre}
-            style={styles.tarjeta}
-          >
-            <Text style={styles.nombre}>
-              {medicamento.nombre}
-            </Text>
+        {/* ======================================== */}
+        {/* MEDICAMENTOS */}
+        {/* ======================================== */}
 
-            <Text style={styles.dosisPrincipal}>
-              {medicamento.dosisTotal.toFixed(3)}{' '}
-              {medicamento.unidad}
-            </Text>
+        {medicamentosFiltrados.map(
+          (
+            medicamento
+          ) => (
 
-            <Text style={styles.detalle}>
-              Dosis: {medicamento.dosisPorKg}{' '}
-              {medicamento.unidad}/kg
-            </Text>
+            <View
+              key={
+                medicamento.nombre
+              }
+              style={
+                styles.tarjeta
+              }
+            >
 
-            <Text style={styles.detalle}>
-              Preparación: {medicamento.preparacion}
-            </Text>
+              {/* ---------------------------------- */}
+              {/* NOMBRE */}
+              {/* ---------------------------------- */}
 
-            <Text style={styles.detalle}>
-              Concentración registrada:{' '}
-              {medicamento.concentracion}{' '}
-              {medicamento.unidad}/ml
-            </Text>
-
-            <Text style={styles.volumen}>
-              Volumen: {medicamento.volumenMl.toFixed(2)} ml
-            </Text>
-
-            {medicamento.requiereConfirmacionUnidad && (
-              <Text style={styles.advertenciaClinica}>
-                ⚠️ Unidad reproducida exactamente desde la Hoja de PARO.
+              <Text
+                style={
+                  styles.nombre
+                }
+              >
+                {
+                  medicamento.nombre
+                }
               </Text>
-            )}
 
-            {medicamento.observacion && (
-              <Text style={styles.observacion}>
-                {medicamento.observacion}
+              {/* ---------------------------------- */}
+              {/* DOSIS TOTAL */}
+              {/* ---------------------------------- */}
+
+              <Text
+                style={
+                  styles.dosisPrincipal
+                }
+              >
+                {
+                  medicamento.dosisTotal.toFixed(
+                    3
+                  )
+                }{' '}
+                {
+                  medicamento.unidad
+                }
               </Text>
-            )}
-          </View>
-        ))}
+
+              {/* ---------------------------------- */}
+              {/* DOSIS POR KG */}
+              {/* ---------------------------------- */}
+
+              <Text
+                style={
+                  styles.detalle
+                }
+              >
+                Dosis:{' '}
+                {
+                  medicamento.dosisPorKg
+                }{' '}
+                {
+                  medicamento.unidad
+                }
+                /kg
+              </Text>
+
+              {/* ---------------------------------- */}
+              {/* PREPARACIÓN */}
+              {/* ---------------------------------- */}
+
+              <Text
+                style={
+                  styles.detalle
+                }
+              >
+                Preparación:{' '}
+                {
+                  medicamento.preparacion
+                }
+              </Text>
+
+              {/* ---------------------------------- */}
+              {/* CONCENTRACIÓN */}
+              {/* ---------------------------------- */}
+
+              <Text
+                style={
+                  styles.detalle
+                }
+              >
+                Concentración registrada:{' '}
+                {
+                  medicamento.concentracion
+                }{' '}
+                {
+                  medicamento.unidad
+                }
+                /ml
+              </Text>
+
+              {/* ---------------------------------- */}
+              {/* VOLUMEN */}
+              {/* ---------------------------------- */}
+
+              <Text
+                style={
+                  styles.volumen
+                }
+              >
+                Volumen:{' '}
+                {
+                  medicamento.volumenMl.toFixed(
+                    2
+                  )
+                }{' '}
+                ml
+              </Text>
+
+              {/* ---------------------------------- */}
+              {/* ADVERTENCIA CLÍNICA */}
+              {/* ---------------------------------- */}
+
+              {
+                medicamento
+                  .requiereConfirmacionUnidad &&
+                (
+                  <Text
+                    style={
+                      styles.advertenciaClinica
+                    }
+                  >
+                    ⚠️ Unidad reproducida
+                    exactamente desde la
+                    Hoja de PARO.
+                  </Text>
+                )
+              }
+
+              {/* ---------------------------------- */}
+              {/* OBSERVACIÓN */}
+              {/* ---------------------------------- */}
+
+              {
+                medicamento.observacion &&
+                (
+                  <Text
+                    style={
+                      styles.observacion
+                    }
+                  >
+                    {
+                      medicamento.observacion
+                    }
+                  </Text>
+                )
+              }
+
+            </View>
+          )
+        )}
+
+        {/* ======================================== */}
+        {/* SIN RESULTADOS */}
+        {/* ======================================== */}
+
+        {
+          medicamentosFiltrados.length ===
+            0 &&
+          busqueda.trim() !==
+            '' &&
+          (
+            <View
+              style={
+                styles.sinResultados
+              }
+            >
+              <Text
+                style={
+                  styles.sinResultadosTexto
+                }
+              >
+                No se encontraron
+                medicamentos con ese
+                nombre.
+              </Text>
+            </View>
+          )
+        }
+
+        {/* ======================================== */}
+        {/* VOLVER */}
+        {/* ======================================== */}
 
         <Pressable
-          style={styles.botonVolver}
-          onPress={() => router.back()}
+          style={
+            styles.botonVolver
+          }
+          onPress={() =>
+            router.back()
+          }
         >
-          <Text style={styles.textoBoton}>
+
+          <Text
+            style={
+              styles.textoBoton
+            }
+          >
             VOLVER A REANIMACIÓN
           </Text>
+
         </Pressable>
 
       </ScrollView>
+
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+// ==================================================
+// ESTILOS
+// ==================================================
 
-  advertenciaClinica: {
-  fontSize: 13,
-  fontWeight: '600',
-  marginTop: 8,
-  },
+const styles =
+  StyleSheet.create({
 
-  container: {
-    flex: 1,
-    backgroundColor: '#F5F7FA',
-  },
+    container: {
+      flex: 1,
+      backgroundColor:
+        '#F5F7FA',
+    },
 
-  contenido: {
-    padding: 24,
-    paddingTop: 60,
-  },
+    contenido: {
+      padding: 24,
+      paddingTop: 60,
+    },
 
-  titulo: {
-    fontSize: 28,
-    fontWeight: '700',
-  },
+    // ------------------------------------------------
+    // TÍTULO
+    // ------------------------------------------------
 
- 
+    titulo: {
+      fontSize: 28,
+      fontWeight: '700',
+      marginBottom: 24,
+    },
 
-  buscador: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#B8C0CC',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    fontSize: 16,
-    marginBottom: 20,
-  },
+    // ------------------------------------------------
+    // BUSCADOR
+    // ------------------------------------------------
 
-  tarjeta: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 18,
-    marginBottom: 14,
-  },
+    buscador: {
+      backgroundColor:
+        '#FFFFFF',
+      borderWidth: 1,
+      borderColor:
+        '#B8C0CC',
+      borderRadius: 12,
+      paddingHorizontal: 16,
+      paddingVertical: 13,
+      fontSize: 16,
+      marginBottom: 20,
+    },
 
-  nombre: {
-    fontSize: 20,
-    fontWeight: '700',
-  },
+    // ------------------------------------------------
+    // TARJETA
+    // ------------------------------------------------
 
-  dosisPrincipal: {
-    fontSize: 24,
-    fontWeight: '700',
-    marginTop: 8,
-  },
+    tarjeta: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 12,
+      padding: 18,
+      marginBottom: 14,
+    },
 
-  detalle: {
-    fontSize: 15,
-    marginTop: 5,
-    color: '#555555',
-  },
+    nombre: {
+      fontSize: 20,
+      fontWeight: '700',
+    },
 
-  volumen: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginTop: 8,
-  },
+    dosisPrincipal: {
+      fontSize: 24,
+      fontWeight: '700',
+      marginTop: 8,
+    },
 
-  pendiente: {
-    fontSize: 14,
-    marginTop: 8,
-    color: '#8A6500',
-    fontWeight: '600',
-  },
+    detalle: {
+      fontSize: 15,
+      marginTop: 5,
+      color: '#555555',
+    },
 
-  observacion: {
-    fontSize: 13,
-    color: '#666666',
-    marginTop: 10,
-  },
+    volumen: {
+      fontSize: 18,
+      fontWeight: '600',
+      marginTop: 8,
+    },
 
-  tituloPendientes: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginTop: 22,
-    marginBottom: 12,
-  },
+    // ------------------------------------------------
+    // ADVERTENCIA CLÍNICA
+    // ------------------------------------------------
 
-  tarjetaPendiente: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 10,
-  },
+    advertenciaClinica: {
+      fontSize: 13,
+      fontWeight: '600',
+      marginTop: 8,
+      color: '#8A6500',
+    },
 
-  pendienteNombre: {
-    fontSize: 17,
-    fontWeight: '700',
-  },
+    // ------------------------------------------------
+    // OBSERVACIÓN
+    // ------------------------------------------------
 
-  pendienteTexto: {
-    fontSize: 14,
-    color: '#666666',
-    marginTop: 4,
-  },
+    observacion: {
+      fontSize: 13,
+      color: '#666666',
+      marginTop: 10,
+    },
 
-  botonVolver: {
-    borderWidth: 1,
-    borderColor: '#1565C0',
-    borderRadius: 12,
-    paddingVertical: 15,
-    marginTop: 24,
-  },
+    // ------------------------------------------------
+    // SIN RESULTADOS
+    // ------------------------------------------------
 
-  textoBoton: {
-    color: '#1565C0',
-    textAlign: 'center',
-    fontWeight: '700',
-    fontSize: 16,
-  },
-});
+    sinResultados: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 12,
+      padding: 18,
+      marginBottom: 14,
+    },
+
+    sinResultadosTexto: {
+      fontSize: 15,
+      color: '#666666',
+    },
+
+    // ------------------------------------------------
+    // VOLVER
+    // ------------------------------------------------
+
+    botonVolver: {
+      borderWidth: 1,
+      borderColor:
+        '#1565C0',
+      borderRadius: 12,
+      paddingVertical: 15,
+      marginTop: 24,
+    },
+
+    textoBoton: {
+      color: '#1565C0',
+      textAlign: 'center',
+      fontWeight: '700',
+      fontSize: 16,
+    },
+  });

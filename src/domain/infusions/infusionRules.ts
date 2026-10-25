@@ -24,6 +24,10 @@ export interface ResultadoInfusion {
   observacion?: string;
 }
 
+// ==================================================
+// REDONDEO
+// ==================================================
+
 function redondear(
   valor: number,
   decimales: number
@@ -33,6 +37,10 @@ function redondear(
   );
 }
 
+// ==================================================
+// CALCULAR INFUSIONES
+// ==================================================
+
 export function calcularInfusiones(
   pesoKg: number
 ): ResultadoInfusion[] {
@@ -40,396 +48,804 @@ export function calcularInfusiones(
   const infusiones:
     ResultadoInfusion[] = [];
 
-  // --------------------------------------------------
+  // ==================================================
   // ADRENALINA
-  // --------------------------------------------------
-  // El Excel nuevo sólo especifica solución y rango.
-  // No se inventa factor ni preparación.
+  // ==================================================
 
   infusiones.push({
     nombre: 'Adrenalina',
+
     factorPeso: null,
+
     cantidadPreparacion: null,
     unidadPreparacion: null,
+
     volumenPreparacionMl: null,
-    solucion: 'Fisiológico',
+
+    solucion:
+      'Fisiológico',
+
     dosisA1MlHr: null,
     unidadDosis: null,
-    rangoDosis: '0,05 - 2',
-    estado: 'informativa',
+
+    rangoDosis:
+      '0,05 - 2',
+
+    estado:
+      'informativa',
+
     observacion:
-      'La planilla no contiene una fórmula de preparación para esta infusión.',
+      'La Hoja de PARO no contiene una fórmula de preparación para esta infusión.',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // NORADRENALINA
-  // --------------------------------------------------
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Noradrenalina',
-    factorPeso: 0.3,
+    nombre:
+      'Noradrenalina',
+
+    factorPeso:
+      0.3,
+
     cantidadPreparacion:
       redondear(
         pesoKg * 0.3,
         1
       ),
-    unidadPreparacion: 'mg',
-    volumenPreparacionMl: null,
-    solucion: 'Glucosado 5%',
-    dosisA1MlHr: 0.1,
-    unidadDosis: 'mcg/kg/min',
-    rangoDosis: '0,05 - 2',
-    estado: 'calculable',
+
+    unidadPreparacion:
+      'mg',
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      'Glucosado 5%',
+
+    dosisA1MlHr:
+      0.1,
+
+    unidadDosis:
+      'mcg/kg/min',
+
+    rangoDosis:
+      '0,05 - 2',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // ISUPREL
-  // --------------------------------------------------
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Isuprel',
-    factorPeso: null,
-    cantidadPreparacion: null,
-    unidadPreparacion: null,
-    volumenPreparacionMl: null,
-    solucion: null,
-    dosisA1MlHr: null,
-    unidadDosis: null,
-    rangoDosis: '0,05 - 0,5',
-    estado: 'informativa',
+    nombre:
+      'Isuprel',
+
+    factorPeso:
+      null,
+
+    cantidadPreparacion:
+      null,
+
+    unidadPreparacion:
+      null,
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      null,
+
+    dosisA1MlHr:
+      null,
+
+    unidadDosis:
+      null,
+
+    rangoDosis:
+      '0,05 - 0,5',
+
+    estado:
+      'informativa',
+
     observacion:
-      'La planilla vigente sólo especifica el rango de dosis.',
+      'La Hoja de PARO vigente sólo especifica el rango de dosis.',
   });
 
-  // --------------------------------------------------
-  // GRUPO x6
+  // ==================================================
+  // DOBUTAMINA
+  // ==================================================
   //
-  // Dobutamina
-  // Dopamina
-  // Ketamina sedación
-  // Midazolam
-  // Vecuronio
+  // Hoja de PARO:
   //
-  // La reunión confirmó que los cinco utilizan
-  // la misma regla de cálculo.
-  // --------------------------------------------------
+  // x6
+  // Peso x 6 mg
+  // Fisiológico o Glucosado 5%
+  // 2 mcg/kg/min a 1 ml/hr
+  // rango 2 - 20
+  //
+  // ==================================================
 
-  const cantidadGrupo6 =
-    redondear(
-      pesoKg * 6,
-      0
-    );
+  infusiones.push({
+    nombre:
+      'Dobutamina',
 
-  const crearGrupo6 = (
-    nombre: string,
-    rangoDosis: string
-  ): ResultadoInfusion => ({
-    nombre,
-    factorPeso: 6,
+    factorPeso:
+      6,
+
     cantidadPreparacion:
-      cantidadGrupo6,
-    unidadPreparacion: 'mg',
-    volumenPreparacionMl: 50,
+      redondear(
+        pesoKg * 6,
+        0
+      ),
+
+    unidadPreparacion:
+      'mg',
+
+    volumenPreparacionMl:
+      null,
+
     solucion:
       'Fisiológico o Glucosado 5%',
-    dosisA1MlHr: 2,
-    unidadDosis: 'mcg/kg/min',
-    rangoDosis,
-    estado: 'calculable',
-    observacion:
-      'Regla compartida entre cinco fármacos según validación clínica.',
+
+    dosisA1MlHr:
+      2,
+
+    unidadDosis:
+      'mcg/kg/min',
+
+    rangoDosis:
+      '2 - 20',
+
+    estado:
+      'calculable',
   });
 
-  infusiones.push(
-    crearGrupo6(
-      'Dobutamina',
-      '2 - 20'
-    ),
+  // ==================================================
+  // DOPAMINA
+  // ==================================================
+  //
+  // La Hoja de PARO solamente entrega el rango.
+  // No se extrapola la fórmula de Dobutamina.
+  //
+  // ==================================================
 
-    crearGrupo6(
+  infusiones.push({
+    nombre:
       'Dopamina',
-      '2 - 20'
-    ),
 
-    crearGrupo6(
-      'Ketamina (Sedación)',
-      '2 - 6'
-    ),
+    factorPeso:
+      null,
 
-    crearGrupo6(
-      'Midazolam',
-      '2 - 4'
-    ),
+    cantidadPreparacion:
+      null,
 
-    crearGrupo6(
-      'Vecuronio',
-      '1 - 3'
-    )
-  );
+    unidadPreparacion:
+      null,
 
-  // --------------------------------------------------
-  // AMIODARONA
-  // --------------------------------------------------
+    volumenPreparacionMl:
+      null,
 
-  infusiones.push({
-    nombre: 'Amiodarona',
-    factorPeso: null,
-    cantidadPreparacion: null,
-    unidadPreparacion: null,
-    volumenPreparacionMl: null,
-    solucion: 'Glucosado 5%',
-    dosisA1MlHr: null,
-    unidadDosis: null,
-    rangoDosis: '(25) - (5-15)',
-    estado: 'informativa',
+    solucion:
+      null,
+
+    dosisA1MlHr:
+      null,
+
+    unidadDosis:
+      null,
+
+    rangoDosis:
+      '2 - 20',
+
+    estado:
+      'informativa',
+
     observacion:
-      'La planilla no contiene una fórmula de preparación en esta fila.',
+      'La Hoja de PARO vigente sólo especifica el rango de dosis. No se extrapola automáticamente la fórmula de Dobutamina.',
   });
 
-  // --------------------------------------------------
-  // KETAMINA - ANESTESIA
-  // --------------------------------------------------
+  // ==================================================
+  // KETAMINA - SEDACIÓN
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Ketamina (Anestesia)',
-    factorPeso: 15,
+    nombre:
+      'Ketamina (Sedación)',
+
+    factorPeso:
+      null,
+
+    cantidadPreparacion:
+      null,
+
+    unidadPreparacion:
+      null,
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      null,
+
+    dosisA1MlHr:
+      null,
+
+    unidadDosis:
+      null,
+
+    rangoDosis:
+      '2 - 6',
+
+    estado:
+      'informativa',
+
+    observacion:
+      'La Hoja de PARO vigente sólo especifica el rango de dosis para Ketamina en sedación.',
+  });
+
+  // ==================================================
+  // MIDAZOLAM
+  // ==================================================
+
+  infusiones.push({
+    nombre:
+      'Midazolam',
+
+    factorPeso:
+      null,
+
+    cantidadPreparacion:
+      null,
+
+    unidadPreparacion:
+      null,
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      null,
+
+    dosisA1MlHr:
+      null,
+
+    unidadDosis:
+      null,
+
+    rangoDosis:
+      '2 - 4',
+
+    estado:
+      'informativa',
+
+    observacion:
+      'La Hoja de PARO vigente sólo especifica el rango de dosis para esta infusión.',
+  });
+
+  // ==================================================
+  // VECURONIO
+  // ==================================================
+  //
+  // La planilla registra:
+  //
+  // en 50 ml
+  // rango 1 - 3
+  //
+  // No registra factor ni cantidad.
+  //
+  // ==================================================
+
+  infusiones.push({
+    nombre:
+      'Vecuronio',
+
+    factorPeso:
+      null,
+
+    cantidadPreparacion:
+      null,
+
+    unidadPreparacion:
+      null,
+
+    volumenPreparacionMl:
+      50,
+
+    solucion:
+      null,
+
+    dosisA1MlHr:
+      null,
+
+    unidadDosis:
+      null,
+
+    rangoDosis:
+      '1 - 3',
+
+    estado:
+      'informativa',
+
+    observacion:
+      'La Hoja de PARO indica preparar en 50 ml, pero no especifica factor ni cantidad de fármaco.',
+  });
+
+  // ==================================================
+  // AMIODARONA
+  // ==================================================
+
+  infusiones.push({
+    nombre:
+      'Amiodarona',
+
+    factorPeso:
+      null,
+
+    cantidadPreparacion:
+      null,
+
+    unidadPreparacion:
+      null,
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      'Glucosado 5%',
+
+    dosisA1MlHr:
+      null,
+
+    unidadDosis:
+      null,
+
+    rangoDosis:
+      '(25) - (5-15)',
+
+    estado:
+      'informativa',
+
+    observacion:
+      'La Hoja de PARO no contiene una fórmula de preparación en esta fila.',
+  });
+
+  // ==================================================
+  // KETAMINA - ANESTESIA
+  // ==================================================
+
+  infusiones.push({
+    nombre:
+      'Ketamina (Anestesia)',
+
+    factorPeso:
+      15,
+
     cantidadPreparacion:
       redondear(
         pesoKg * 15,
         0
       ),
-    unidadPreparacion: 'mg',
-    volumenPreparacionMl: null,
+
+    unidadPreparacion:
+      'mg',
+
+    volumenPreparacionMl:
+      null,
+
     solucion:
       'Fisiológico o Glucosado 5%',
-    dosisA1MlHr: 5,
-    unidadDosis: 'mcg/kg/min',
-    rangoDosis: '10 - 40',
-    estado: 'calculable',
+
+    dosisA1MlHr:
+      5,
+
+    unidadDosis:
+      'mcg/kg/min',
+
+    rangoDosis:
+      '10 - 40',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // ROCURONIO
-  // --------------------------------------------------
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Rocuronio',
-    factorPeso: null,
-    cantidadPreparacion: null,
-    unidadPreparacion: null,
-    volumenPreparacionMl: null,
-    solucion: null,
-    dosisA1MlHr: null,
-    unidadDosis: null,
-    rangoDosis: '5 - 15',
-    estado: 'informativa',
+    nombre:
+      'Rocuronio',
+
+    factorPeso:
+      null,
+
+    cantidadPreparacion:
+      null,
+
+    unidadPreparacion:
+      null,
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      null,
+
+    dosisA1MlHr:
+      null,
+
+    unidadDosis:
+      null,
+
+    rangoDosis:
+      '5 - 15',
+
+    estado:
+      'informativa',
+
     observacion:
-      'La planilla vigente sólo especifica el rango de dosis.',
+      'La Hoja de PARO vigente sólo especifica el rango de dosis.',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // DEXMEDETOMIDINA
-  // --------------------------------------------------
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Dexmedetomidina',
-    factorPeso: 50,
+    nombre:
+      'Dexmedetomidina',
+
+    factorPeso:
+      50,
+
     cantidadPreparacion:
       redondear(
         pesoKg * 50,
         0
       ),
-    unidadPreparacion: 'mcg',
-    volumenPreparacionMl: null,
-    solucion: null,
-    dosisA1MlHr: 1,
-    unidadDosis: 'mcg/kg/hr',
-    rangoDosis: '0,2 - 1',
-    estado: 'calculable',
+
+    unidadPreparacion:
+      'mcg',
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      null,
+
+    dosisA1MlHr:
+      1,
+
+    unidadDosis:
+      'mcg/kg/hr',
+
+    rangoDosis:
+      '0,2 - 1',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // MORFINA
-  // --------------------------------------------------
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Morfina',
-    factorPeso: 1,
+    nombre:
+      'Morfina',
+
+    factorPeso:
+      1,
+
     cantidadPreparacion:
       redondear(
         pesoKg,
         1
       ),
-    unidadPreparacion: 'mg',
-    volumenPreparacionMl: null,
-    solucion: null,
-    dosisA1MlHr: 20,
-    unidadDosis: 'mcg/kg/hr',
-    rangoDosis: '10 - 60',
-    estado: 'calculable',
+
+    unidadPreparacion:
+      'mg',
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      null,
+
+    dosisA1MlHr:
+      20,
+
+    unidadDosis:
+      'mcg/kg/hr',
+
+    rangoDosis:
+      '10 - 60',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // INSULINA
-  // --------------------------------------------------
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Insulina',
-    factorPeso: 5,
+    nombre:
+      'Insulina',
+
+    factorPeso:
+      5,
+
     cantidadPreparacion:
       redondear(
         pesoKg * 5,
         0
       ),
-    unidadPreparacion: 'UI',
-    volumenPreparacionMl: null,
-    solucion: null,
-    dosisA1MlHr: 0.1,
-    unidadDosis: 'UI/kg/hr',
-    rangoDosis: '0,05 ->',
-    estado: 'calculable',
+
+    unidadPreparacion:
+      'UI',
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      null,
+
+    dosisA1MlHr:
+      0.1,
+
+    unidadDosis:
+      'UI/kg/hr',
+
+    rangoDosis:
+      '0,05 ->',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // LIDOCAINA
-  // --------------------------------------------------
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Lidocaina',
-    factorPeso: 30,
+    nombre:
+      'Lidocaina',
+
+    factorPeso:
+      30,
+
     cantidadPreparacion:
       redondear(
         pesoKg * 30,
         0
       ),
-    unidadPreparacion: 'mg',
-    volumenPreparacionMl: null,
-    solucion: null,
-    dosisA1MlHr: 10,
-    unidadDosis: 'mcg/kg/min',
-    rangoDosis: '15 - 50',
-    estado: 'calculable',
+
+    unidadPreparacion:
+      'mg',
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      null,
+
+    dosisA1MlHr:
+      10,
+
+    unidadDosis:
+      'mcg/kg/min',
+
+    rangoDosis:
+      '15 - 50',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // LABETALOL
-  // --------------------------------------------------
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Labetalol',
-    factorPeso: 25,
+    nombre:
+      'Labetalol',
+
+    factorPeso:
+      25,
+
     cantidadPreparacion:
       redondear(
         pesoKg * 25,
         0
       ),
-    unidadPreparacion: 'mg',
-    volumenPreparacionMl: 100,
-    solucion: null,
-    dosisA1MlHr: 0.25,
-    unidadDosis: 'mg/kg/hr',
-    rangoDosis: '0,25 - 3',
-    estado: 'calculable',
+
+    unidadPreparacion:
+      'mg',
+
+    volumenPreparacionMl:
+      100,
+
+    solucion:
+      null,
+
+    dosisA1MlHr:
+      0.25,
+
+    unidadDosis:
+      'mg/kg/hr',
+
+    rangoDosis:
+      '0,25 - 3',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // TIOPENTAL
-  // --------------------------------------------------
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Tiopental',
-    factorPeso: 100,
+    nombre:
+      'Tiopental',
+
+    factorPeso:
+      100,
+
     cantidadPreparacion:
       redondear(
         pesoKg * 100,
         0
       ),
-    unidadPreparacion: 'mg',
-    volumenPreparacionMl: null,
-    solucion: null,
-    dosisA1MlHr: 1,
-    unidadDosis: 'mg/kg/hr',
-    rangoDosis: '2 - 8',
-    estado: 'calculable',
+
+    unidadPreparacion:
+      'mg',
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      null,
+
+    dosisA1MlHr:
+      1,
+
+    unidadDosis:
+      'mg/kg/hr',
+
+    rangoDosis:
+      '2 - 8',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // MILRINONA
-  // Excel:
-  // >30 kg -> en 100 ml / 0,25
-  // <=30 kg -> en 50 ml / 0,5
-  // --------------------------------------------------
+  // ==================================================
+  //
+  // Peso > 30 kg:
+  // 100 ml
+  // 0,25 mcg/kg/min
+  //
+  // Peso <= 30 kg:
+  // 50 ml
+  // 0,5 mcg/kg/min
+  //
+  // ==================================================
 
   const milrinonaPesoAlto =
     pesoKg > 30;
 
   infusiones.push({
-    nombre: 'Milrinona',
-    factorPeso: 1.5,
+    nombre:
+      'Milrinona',
+
+    factorPeso:
+      1.5,
+
     cantidadPreparacion:
       redondear(
         pesoKg * 1.5,
         1
       ),
-    unidadPreparacion: 'mg',
+
+    unidadPreparacion:
+      'mg',
 
     volumenPreparacionMl:
       milrinonaPesoAlto
         ? 100
         : 50,
 
-    solucion: null,
+    solucion:
+      null,
 
     dosisA1MlHr:
       milrinonaPesoAlto
         ? 0.25
         : 0.5,
 
-    unidadDosis: 'mcg/kg/min',
-    rangoDosis: '0,5 - 0,75',
-    estado: 'calculable',
+    unidadDosis:
+      'mcg/kg/min',
+
+    rangoDosis:
+      '0,5 - 0,75',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // LORAZEPAM
-  // --------------------------------------------------
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Lorazepam',
-    factorPeso: 2.5,
+    nombre:
+      'Lorazepam',
+
+    factorPeso:
+      2.5,
+
     cantidadPreparacion:
       redondear(
         pesoKg * 2.5,
         1
       ),
-    unidadPreparacion: 'mg',
-    volumenPreparacionMl: 50,
-    solucion: 'Glucosado 5%',
-    dosisA1MlHr: 0.05,
-    unidadDosis: 'mg/kg/hr',
-    rangoDosis: '0,01 - 0,1',
-    estado: 'calculable',
+
+    unidadPreparacion:
+      'mg',
+
+    volumenPreparacionMl:
+      50,
+
+    solucion:
+      'Glucosado 5%',
+
+    dosisA1MlHr:
+      0.05,
+
+    unidadDosis:
+      'mg/kg/hr',
+
+    rangoDosis:
+      '0,01 - 0,1',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // NITROPRUSIATO
+  // ==================================================
   //
-  // IMPORTANTE:
-  // reproducimos literalmente las condiciones
-  // del Excel.
+  // Reproducción literal de las condiciones
+  // registradas en la Hoja de PARO.
   //
   // Volumen:
-  // >30 = 100 ml
-  // <=30 = 50 ml
   //
-  // dosis 1 ml/hr:
-  // <30 = 1
-  // >=30 = 0,5
-  // --------------------------------------------------
+  // >30 kg  -> 100 ml
+  // <=30 kg -> 50 ml
+  //
+  // Dosis a 1 ml/hr:
+  //
+  // <30 kg  -> 1
+  // >=30 kg -> 0,5
+  //
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Nitroprusiato',
-    factorPeso: 3,
+    nombre:
+      'Nitroprusiato',
+
+    factorPeso:
+      3,
 
     cantidadPreparacion:
       redondear(
@@ -437,185 +853,339 @@ export function calcularInfusiones(
         0
       ),
 
-    unidadPreparacion: 'mg',
+    unidadPreparacion:
+      'mg',
 
     volumenPreparacionMl:
       pesoKg > 30
         ? 100
         : 50,
 
-    solucion: null,
+    solucion:
+      null,
 
     dosisA1MlHr:
       pesoKg < 30
         ? 1
         : 0.5,
 
-    unidadDosis: 'mcg/kg/min',
-    rangoDosis: '0,5 - 4',
-    estado: 'calculable',
+    unidadDosis:
+      'mcg/kg/min',
+
+    rangoDosis:
+      '0,5 - 4',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // FUROSEMIDA
-  // --------------------------------------------------
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Furosemida',
-    factorPeso: 5,
+    nombre:
+      'Furosemida',
+
+    factorPeso:
+      5,
+
     cantidadPreparacion:
       redondear(
         pesoKg * 5,
         0
       ),
-    unidadPreparacion: 'mg',
-    volumenPreparacionMl: 50,
-    solucion: 'Fisiológico',
-    dosisA1MlHr: 0.1,
-    unidadDosis: 'mg/kg/hr',
-    rangoDosis: '0,05 - 1',
-    estado: 'calculable',
+
+    unidadPreparacion:
+      'mg',
+
+    volumenPreparacionMl:
+      50,
+
+    solucion:
+      'Fisiológico',
+
+    dosisA1MlHr:
+      0.1,
+
+    unidadDosis:
+      'mg/kg/hr',
+
+    rangoDosis:
+      '0,05 - 1',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // FENTANILO
-  //
-  // <=25 kg:
-  // x200
-  // peso*200 mcg
-  // en 50 ml
-  // SF o G5%
-  // 2 mcg/kg/hr
-  // rango 2-4
-  //
-  // >25 kg:
-  // Sin diluir
-  // 50 mcg/hr
-  // rango 50-100
-  // --------------------------------------------------
+  // ==================================================
 
-  if (pesoKg > 25) {
+  if (
+    pesoKg > 25
+  ) {
+
     infusiones.push({
-      nombre: 'Fentanilo',
-      factorPeso: null,
-      cantidadPreparacion: null,
-      unidadPreparacion: null,
-      volumenPreparacionMl: null,
-      solucion: null,
-      dosisA1MlHr: 50,
-      unidadDosis: 'mcg/hr',
-      rangoDosis: '50 - 100',
-      estado: 'calculable',
+      nombre:
+        'Fentanilo',
+
+      factorPeso:
+        null,
+
+      cantidadPreparacion:
+        null,
+
+      unidadPreparacion:
+        null,
+
+      volumenPreparacionMl:
+        null,
+
+      solucion:
+        null,
+
+      dosisA1MlHr:
+        50,
+
+      unidadDosis:
+        'mcg/hr',
+
+      rangoDosis:
+        '50 - 100',
+
+      estado:
+        'calculable',
+
       observacion:
-        'Para pesos superiores a 25 kg el Excel indica usar sin diluir.',
+        'Para pesos superiores a 25 kg la Hoja de PARO indica usar sin diluir.',
     });
+
   } else {
+
     infusiones.push({
-      nombre: 'Fentanilo',
-      factorPeso: 200,
+      nombre:
+        'Fentanilo',
+
+      factorPeso:
+        200,
+
       cantidadPreparacion:
         redondear(
           pesoKg * 200,
           0
         ),
-      unidadPreparacion: 'mcg',
-      volumenPreparacionMl: 50,
-      solucion: 'SF o G5%',
-      dosisA1MlHr: 2,
-      unidadDosis: 'mcg/kg/hr',
-      rangoDosis: '2 - 4',
-      estado: 'calculable',
+
+      unidadPreparacion:
+        'mcg',
+
+      volumenPreparacionMl:
+        50,
+
+      solucion:
+        'SF o G5%',
+
+      dosisA1MlHr:
+        2,
+
+      unidadDosis:
+        'mcg/kg/hr',
+
+      rangoDosis:
+        '2 - 4',
+
+      estado:
+        'calculable',
     });
   }
 
-  // --------------------------------------------------
+  // ==================================================
   // PROPOFOL 1%
-  // Dosis a 1 ml/hr = 10 / peso
-  // --------------------------------------------------
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Propofol 1%',
-    factorPeso: null,
-    cantidadPreparacion: null,
-    unidadPreparacion: null,
-    volumenPreparacionMl: null,
-    solucion: 'Sin diluir',
+    nombre:
+      'Propofol 1%',
+
+    factorPeso:
+      null,
+
+    cantidadPreparacion:
+      null,
+
+    unidadPreparacion:
+      null,
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      'Sin diluir',
 
     dosisA1MlHr:
-      10 / pesoKg,
+      redondear(
+        10 / pesoKg,
+        3
+      ),
 
-    unidadDosis: 'mg/kg/hr',
-    rangoDosis: '7,5 - 15',
-    estado: 'calculable',
+    unidadDosis:
+      'mg/kg/hr',
+
+    rangoDosis:
+      '7,5 - 15',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // PROPOFOL 2%
-  // Dosis a 1 ml/hr = 20 / peso
-  // --------------------------------------------------
+  // ==================================================
+  //
+  // La Hoja de PARO no repite la indicación
+  // "Sin diluir" que aparece en Propofol 1%.
+  //
+  // Por seguridad no se extrapola.
+  //
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Propofol 2%',
-    factorPeso: null,
-    cantidadPreparacion: null,
-    unidadPreparacion: null,
-    volumenPreparacionMl: null,
-    solucion: 'Sin diluir',
+    nombre:
+      'Propofol 2%',
+
+    factorPeso:
+      null,
+
+    cantidadPreparacion:
+      null,
+
+    unidadPreparacion:
+      null,
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      null,
 
     dosisA1MlHr:
-      20 / pesoKg,
+      redondear(
+        20 / pesoKg,
+        3
+      ),
 
-    unidadDosis: 'mg/kg/hr',
-    rangoDosis: '7,5 - 15',
-    estado: 'calculable',
+    unidadDosis:
+      'mg/kg/hr',
+
+    rangoDosis:
+      '7,5 - 15',
+
+    estado:
+      'calculable',
   });
 
-  // --------------------------------------------------
+  // ==================================================
   // FENOTEROL
-  // Dosis a 1 ml/hr = 0,83 / peso
-  // --------------------------------------------------
+  // ==================================================
 
-  infusiones.push({
-    nombre: 'Fenoterol',
-    factorPeso: null,
-    cantidadPreparacion: null,
-    unidadPreparacion: null,
-    volumenPreparacionMl: null,
-    solucion: 'Sin diluir',
+    infusiones.push({
+    nombre:
+      'Fenoterol',
+
+    factorPeso:
+      null,
+
+    cantidadPreparacion:
+      null,
+
+    unidadPreparacion:
+      null,
+
+    volumenPreparacionMl:
+      null,
+
+    solucion:
+      null,
 
     dosisA1MlHr:
-      0.83 / pesoKg,
+      redondear(
+        0.83 / pesoKg,
+        3
+      ),
 
-    unidadDosis: 'mcg/kg/min',
-    rangoDosis: '0,1 - 0,3',
-    estado: 'calculable',
+    unidadDosis:
+      'mcg/kg/min',
+
+    rangoDosis:
+      '0,1 - 0,3',
+
+    estado:
+      'calculable',
   });
-
-  // --------------------------------------------------
+  // ==================================================
   // PROSTAGLANDINA E1
+  // ==================================================
   //
-  // NO SE CALCULA:
+  // INCONSISTENCIA DE LA FUENTE:
   //
-  // Hoja de Paro -> x30
-  // Impresión    -> x60
+  // Hoja de Paro:
+  // factor x30
+  // cálculo x30
   //
-  // Hasta resolver la inconsistencia.
-  // --------------------------------------------------
+  // Hoja de Impresión:
+  // factor visual x30
+  // cálculo x60
+  //
+  // Por seguridad no se calcula automáticamente
+  // la cantidad de Prostaglandina E1.
+  //
+  // Los datos que sí coinciden se conservan:
+  //
+  // - 50 ml
+  // - Fisiológico
+  // - 0,01 mcg/kg/min a 1 ml/hr
+  // - rango 0,01 - 0,05
+  //
+  // ==================================================
 
   infusiones.push({
-    nombre: 'Prostaglandina E1',
-    factorPeso: null,
-    cantidadPreparacion: null,
-    unidadPreparacion: null,
-    volumenPreparacionMl: null,
-    solucion: 'Fisiológico',
-    dosisA1MlHr: 0.01,
-    unidadDosis: 'mcg/kg/min',
-    rangoDosis: '0,01 - 0,05',
-    estado: 'bloqueada',
+    nombre:
+      'Prostaglandina E1',
+
+    factorPeso:
+      null,
+
+    cantidadPreparacion:
+      null,
+
+    unidadPreparacion:
+      null,
+
+    volumenPreparacionMl:
+      50,
+
+    solucion:
+      'Fisiológico',
+
+    dosisA1MlHr:
+      0.01,
+
+    unidadDosis:
+      'mcg/kg/min',
+
+    rangoDosis:
+      '0,01 - 0,05',
+
+    estado:
+      'bloqueada',
+
     observacion:
-      'No calcular automáticamente: la hoja principal utiliza x30 y la hoja de impresión utiliza x60.',
+      'No calcular automáticamente la cantidad: la Hoja de Paro utiliza x30 y la hoja de Impresión contiene una fórmula x60.',
   });
+
+  // ==================================================
+  // RESULTADO
+  // ==================================================
 
   return infusiones;
 }

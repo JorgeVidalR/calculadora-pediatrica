@@ -3,7 +3,9 @@ import {
   useLocalSearchParams,
 } from 'expo-router';
 
-import { useState } from 'react';
+import {
+  useState,
+} from 'react';
 
 import {
   Pressable,
@@ -17,39 +19,104 @@ import {
 
 import {
   calcularInfusiones,
+} from '../domain/infusions/infusionRules';
+
+import type {
   ResultadoInfusion,
 } from '../domain/infusions/infusionRules';
 
-import PesoPacienteBanner from '@/components/PesoPacienteBanner';
+import PesoPacienteBanner
+  from '@/components/PesoPacienteBanner';
+
+import PesoInvalidoScreen
+  from '@/components/PesoInvalidoScreen';
+
+import {
+  obtenerPesoDesdeParametro,
+} from '@/domain/patient/routeWeight';
 
 import type {
   OrigenPeso,
 } from '@/domain/patient/weightOrigin';
 
+// ==================================================
+// PANTALLA
+// ==================================================
+
 export default function InfusionesScreen() {
+
+  // ------------------------------------------------
+  // PARÁMETROS
+  // ------------------------------------------------
+
   const parametros =
     useLocalSearchParams<{
-      peso: string;
+      peso?: string | string[];
       origenPeso?: OrigenPeso;
     }>();
 
-  const peso = Number(
-    parametros.peso
-  );
+  // ------------------------------------------------
+  // VALIDAR PESO
+  // ------------------------------------------------
 
-  const origenPeso: OrigenPeso =
-    parametros.origenPeso ??
-    'medido';
+  const peso =
+    obtenerPesoDesdeParametro(
+      parametros.peso
+    );
 
-  const [busqueda, setBusqueda] =
+  // ------------------------------------------------
+  // ORIGEN DEL PESO
+  // ------------------------------------------------
+
+  const origenPeso:
+    OrigenPeso =
+      parametros.origenPeso ??
+      'medido';
+
+  // ------------------------------------------------
+  // BUSCADOR
+  // ------------------------------------------------
+
+  const [
+    busqueda,
+    setBusqueda,
+  ] =
     useState('');
 
+  // ==================================================
+  // PROTECCIÓN ANTE PESO INVÁLIDO
+  // ==================================================
+
+  if (
+    peso === null
+  ) {
+    return (
+      <PesoInvalidoScreen />
+    );
+  }
+
+  // ==================================================
+  // CALCULAR INFUSIONES
+  // ==================================================
+
+  // El cálculo solamente se ejecuta
+  // después de confirmar que el peso
+  // es válido.
+
   const infusiones =
-    calcularInfusiones(peso);
+    calcularInfusiones(
+      peso
+    );
+
+  // ------------------------------------------------
+  // FILTRAR INFUSIONES
+  // ------------------------------------------------
 
   const infusionesFiltradas =
     infusiones.filter(
-      (infusion) =>
+      (
+        infusion
+      ) =>
         infusion.nombre
           .toLowerCase()
           .includes(
@@ -57,34 +124,74 @@ export default function InfusionesScreen() {
           )
     );
 
+  // ==================================================
+  // INTERFAZ
+  // ==================================================
+
   return (
     <SafeAreaView
-      style={styles.container}
+      style={
+        styles.container
+      }
     >
+
       <ScrollView
         contentContainerStyle={
           styles.contenido
         }
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.titulo}>
+
+        {/* ======================================== */}
+        {/* TÍTULO */}
+        {/* ======================================== */}
+
+        <Text
+          style={
+            styles.titulo
+          }
+        >
           Infusiones continuas
         </Text>
 
+        {/* ======================================== */}
+        {/* PESO */}
+        {/* ======================================== */}
+
         <PesoPacienteBanner
-          pesoKg={peso}
-          origenPeso={origenPeso}
+          pesoKg={
+            peso
+          }
+          origenPeso={
+            origenPeso
+          }
         />
 
+        {/* ======================================== */}
+        {/* BUSCADOR */}
+        {/* ======================================== */}
+
         <TextInput
-          style={styles.buscador}
-          value={busqueda}
-          onChangeText={setBusqueda}
+          style={
+            styles.buscador
+          }
+          value={
+            busqueda
+          }
+          onChangeText={
+            setBusqueda
+          }
           placeholder="Buscar infusión..."
         />
 
+        {/* ======================================== */}
+        {/* DESCRIPCIÓN */}
+        {/* ======================================== */}
+
         <Text
-          style={styles.descripcion}
+          style={
+            styles.descripcion
+          }
         >
           Los valores se calculan a
           partir del peso ingresado y de
@@ -92,39 +199,67 @@ export default function InfusionesScreen() {
           Hoja de PARO vigente.
         </Text>
 
+        {/* ======================================== */}
+        {/* INFUSIONES */}
+        {/* ======================================== */}
+
         {infusionesFiltradas.map(
-          (infusion) => (
+          (
+            infusion
+          ) => (
+
             <TarjetaInfusion
-              key={infusion.nombre}
-              infusion={infusion}
+              key={
+                infusion.nombre
+              }
+              infusion={
+                infusion
+              }
             />
+
           )
         )}
 
-        {infusionesFiltradas.length ===
-          0 && (
-          <View
-            style={
-              styles.sinResultados
-            }
-          >
-            <Text
+        {/* ======================================== */}
+        {/* SIN RESULTADOS */}
+        {/* ======================================== */}
+
+        {
+          infusionesFiltradas.length ===
+            0 &&
+          (
+            <View
               style={
-                styles.sinResultadosTexto
+                styles.sinResultados
               }
             >
-              No se encontraron
-              infusiones.
-            </Text>
-          </View>
-        )}
+
+              <Text
+                style={
+                  styles.sinResultadosTexto
+                }
+              >
+                No se encontraron
+                infusiones.
+              </Text>
+
+            </View>
+          )
+        }
+
+        {/* ======================================== */}
+        {/* VOLVER */}
+        {/* ======================================== */}
 
         <Pressable
-          style={styles.botonVolver}
+          style={
+            styles.botonVolver
+          }
           onPress={() =>
             router.back()
           }
         >
+
           <Text
             style={
               styles.textoBotonVolver
@@ -132,19 +267,28 @@ export default function InfusionesScreen() {
           >
             VOLVER A REANIMACIÓN
           </Text>
+
         </Pressable>
+
       </ScrollView>
+
     </SafeAreaView>
   );
 }
 
+// ==================================================
+// TARJETA DE INFUSIÓN
+// ==================================================
+
 interface TarjetaInfusionProps {
-  infusion: ResultadoInfusion;
+  infusion:
+    ResultadoInfusion;
 }
 
 function TarjetaInfusion({
   infusion,
 }: TarjetaInfusionProps) {
+
   const bloqueada =
     infusion.estado ===
     'bloqueada';
@@ -154,17 +298,37 @@ function TarjetaInfusion({
     'informativa';
 
   return (
-    <View style={styles.tarjeta}>
+    <View
+      style={
+        styles.tarjeta
+      }
+    >
+
+      {/* ======================================== */}
+      {/* ENCABEZADO */}
+      {/* ======================================== */}
+
       <View
-        style={styles.encabezadoTarjeta}
+        style={
+          styles.encabezadoTarjeta
+        }
       >
-        <Text style={styles.nombre}>
-          {infusion.nombre}
+
+        <Text
+          style={
+            styles.nombre
+          }
+        >
+          {
+            infusion.nombre
+          }
         </Text>
 
         {bloqueada && (
           <Text
-            style={styles.estadoBloqueado}
+            style={
+              styles.estadoBloqueado
+            }
           >
             PENDIENTE
           </Text>
@@ -179,15 +343,23 @@ function TarjetaInfusion({
             INFO
           </Text>
         )}
+
       </View>
 
+      {/* ======================================== */}
+      {/* INFUSIÓN BLOQUEADA */}
+      {/* ======================================== */}
+
       {bloqueada ? (
+
         <>
+
           <View
             style={
               styles.advertenciaBloqueada
             }
           >
+
             <Text
               style={
                 styles.textoAdvertencia
@@ -196,17 +368,23 @@ function TarjetaInfusion({
               ⚠️ Cálculo automático
               deshabilitado
             </Text>
+
           </View>
 
-          {infusion.observacion && (
-            <Text
-              style={
-                styles.observacion
-              }
-            >
-              {infusion.observacion}
-            </Text>
-          )}
+          {
+            infusion.observacion &&
+            (
+              <Text
+                style={
+                  styles.observacion
+                }
+              >
+                {
+                  infusion.observacion
+                }
+              </Text>
+            )
+          }
 
           <Dato
             nombre="Rango"
@@ -214,73 +392,125 @@ function TarjetaInfusion({
               infusion.rangoDosis
             }
           />
+
         </>
+
       ) : (
+
+        // ========================================
+        // INFUSIÓN CALCULABLE / INFORMATIVA
+        // ========================================
+
         <>
-          {infusion.factorPeso !==
-            null && (
-            <Dato
-              nombre="Factor"
-              valor={
-                'x' +
-                infusion.factorPeso
-              }
-            />
-          )}
 
-          {infusion
-            .cantidadPreparacion !==
-            null && (
-            <Dato
-              nombre="Cantidad"
-              valor={
-                infusion
-                  .cantidadPreparacion +
-                ' ' +
-                (infusion
-                  .unidadPreparacion ??
-                  '')
-              }
-            />
-          )}
+          {/* ------------------------------------ */}
+          {/* FACTOR */}
+          {/* ------------------------------------ */}
 
-          {infusion
-            .volumenPreparacionMl !==
-            null && (
-            <Dato
-              nombre="Preparar en"
-              valor={
-                infusion
-                  .volumenPreparacionMl +
-                ' ml'
-              }
-            />
-          )}
+          {
+            infusion.factorPeso !==
+              null &&
+            (
+              <Dato
+                nombre="Factor"
+                valor={
+                  'x' +
+                  infusion.factorPeso
+                }
+              />
+            )
+          }
 
-          {infusion.solucion && (
-            <Dato
-              nombre="Solución"
-              valor={
-                infusion.solucion
-              }
-            />
-          )}
+          {/* ------------------------------------ */}
+          {/* CANTIDAD */}
+          {/* ------------------------------------ */}
 
-          {infusion.dosisA1MlHr !==
-            null && (
-            <Dato
-              nombre="A 1 ml/hr"
-              valor={
-                formatearNumero(
-                  infusion.dosisA1MlHr
-                ) +
-                ' ' +
-                (infusion.unidadDosis ??
-                  '')
-              }
-              destacado
-            />
-          )}
+          {
+            infusion
+              .cantidadPreparacion !==
+              null &&
+            (
+              <Dato
+                nombre="Cantidad"
+                valor={
+                  infusion
+                    .cantidadPreparacion +
+                  ' ' +
+                  (
+                    infusion
+                      .unidadPreparacion ??
+                    ''
+                  )
+                }
+              />
+            )
+          }
+
+          {/* ------------------------------------ */}
+          {/* VOLUMEN DE PREPARACIÓN */}
+          {/* ------------------------------------ */}
+
+          {
+            infusion
+              .volumenPreparacionMl !==
+              null &&
+            (
+              <Dato
+                nombre="Preparar en"
+                valor={
+                  infusion
+                    .volumenPreparacionMl +
+                  ' ml'
+                }
+              />
+            )
+          }
+
+          {/* ------------------------------------ */}
+          {/* SOLUCIÓN */}
+          {/* ------------------------------------ */}
+
+          {
+            infusion.solucion &&
+            (
+              <Dato
+                nombre="Solución"
+                valor={
+                  infusion.solucion
+                }
+              />
+            )
+          }
+
+          {/* ------------------------------------ */}
+          {/* DOSIS A 1 ML/HR */}
+          {/* ------------------------------------ */}
+
+          {
+            infusion.dosisA1MlHr !==
+              null &&
+            (
+              <Dato
+                nombre="A 1 ml/hr"
+                valor={
+                  formatearNumero(
+                    infusion.dosisA1MlHr
+                  ) +
+                  ' ' +
+                  (
+                    infusion
+                      .unidadDosis ??
+                    ''
+                  )
+                }
+                destacado
+              />
+            )
+          }
+
+          {/* ------------------------------------ */}
+          {/* RANGO */}
+          {/* ------------------------------------ */}
 
           <Dato
             nombre="Rango"
@@ -289,20 +519,35 @@ function TarjetaInfusion({
             }
           />
 
-          {infusion.observacion && (
-            <Text
-              style={
-                styles.observacion
-              }
-            >
-              {infusion.observacion}
-            </Text>
-          )}
+          {/* ------------------------------------ */}
+          {/* OBSERVACIÓN */}
+          {/* ------------------------------------ */}
+
+          {
+            infusion.observacion &&
+            (
+              <Text
+                style={
+                  styles.observacion
+                }
+              >
+                {
+                  infusion.observacion
+                }
+              </Text>
+            )
+          }
+
         </>
       )}
+
     </View>
   );
 }
+
+// ==================================================
+// COMPONENTE DATO
+// ==================================================
 
 interface DatoProps {
   nombre: string;
@@ -315,10 +560,18 @@ function Dato({
   valor,
   destacado = false,
 }: DatoProps) {
+
   return (
-    <View style={styles.filaDato}>
+    <View
+      style={
+        styles.filaDato
+      }
+    >
+
       <Text
-        style={styles.nombreDato}
+        style={
+          styles.nombreDato
+        }
       >
         {nombre}
       </Text>
@@ -332,23 +585,37 @@ function Dato({
       >
         {valor}
       </Text>
+
     </View>
   );
 }
 
+// ==================================================
+// FORMATEAR NÚMERO
+// ==================================================
+
 function formatearNumero(
   valor: number
 ): string {
+
   return Number(
-    valor.toFixed(3)
+    valor.toFixed(
+      3
+    )
   ).toString();
 }
 
+// ==================================================
+// ESTILOS
+// ==================================================
+
 const styles =
   StyleSheet.create({
+
     container: {
       flex: 1,
-      backgroundColor: '#F5F7FA',
+      backgroundColor:
+        '#F5F7FA',
     },
 
     contenido: {
@@ -357,22 +624,36 @@ const styles =
       paddingBottom: 40,
     },
 
+    // ------------------------------------------------
+    // TÍTULO
+    // ------------------------------------------------
+
     titulo: {
       fontSize: 28,
       fontWeight: '700',
       marginBottom: 20,
     },
 
+    // ------------------------------------------------
+    // BUSCADOR
+    // ------------------------------------------------
+
     buscador: {
-      backgroundColor: '#FFFFFF',
+      backgroundColor:
+        '#FFFFFF',
       borderWidth: 1,
-      borderColor: '#B8C0CC',
+      borderColor:
+        '#B8C0CC',
       borderRadius: 12,
       paddingHorizontal: 16,
       paddingVertical: 13,
       fontSize: 16,
       marginBottom: 16,
     },
+
+    // ------------------------------------------------
+    // DESCRIPCIÓN
+    // ------------------------------------------------
 
     descripcion: {
       fontSize: 14,
@@ -381,8 +662,13 @@ const styles =
       marginBottom: 22,
     },
 
+    // ------------------------------------------------
+    // TARJETA
+    // ------------------------------------------------
+
     tarjeta: {
-      backgroundColor: '#FFFFFF',
+      backgroundColor:
+        '#FFFFFF',
       borderRadius: 14,
       padding: 18,
       marginBottom: 14,
@@ -402,6 +688,10 @@ const styles =
       flex: 1,
     },
 
+    // ------------------------------------------------
+    // ESTADOS
+    // ------------------------------------------------
+
     estadoBloqueado: {
       fontSize: 11,
       fontWeight: '700',
@@ -414,6 +704,10 @@ const styles =
       color: '#666666',
       marginLeft: 10,
     },
+
+    // ------------------------------------------------
+    // DATOS
+    // ------------------------------------------------
 
     filaDato: {
       flexDirection: 'row',
@@ -444,12 +738,20 @@ const styles =
       flex: 1,
     },
 
+    // ------------------------------------------------
+    // OBSERVACIÓN
+    // ------------------------------------------------
+
     observacion: {
       fontSize: 13,
       lineHeight: 18,
       color: '#666666',
       marginTop: 12,
     },
+
+    // ------------------------------------------------
+    // BLOQUEADA
+    // ------------------------------------------------
 
     advertenciaBloqueada: {
       paddingVertical: 10,
@@ -461,8 +763,13 @@ const styles =
       fontWeight: '700',
     },
 
+    // ------------------------------------------------
+    // SIN RESULTADOS
+    // ------------------------------------------------
+
     sinResultados: {
-      backgroundColor: '#FFFFFF',
+      backgroundColor:
+        '#FFFFFF',
       borderRadius: 12,
       padding: 20,
     },
@@ -473,9 +780,14 @@ const styles =
       color: '#666666',
     },
 
+    // ------------------------------------------------
+    // VOLVER
+    // ------------------------------------------------
+
     botonVolver: {
       borderWidth: 1,
-      borderColor: '#1565C0',
+      borderColor:
+        '#1565C0',
       borderRadius: 12,
       paddingVertical: 15,
       marginTop: 24,
