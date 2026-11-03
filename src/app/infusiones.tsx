@@ -25,6 +25,14 @@ import type {
   ResultadoInfusion,
 } from '../domain/infusions/infusionRules';
 
+import {
+  deserializarAlergias,
+} from '@/domain/patient/allergies';
+
+import {
+  medicamentoCoincideConAlergia,
+} from '@/domain/patient/medicationAllergy';
+
 import PesoPacienteBanner
   from '@/components/PesoPacienteBanner';
 
@@ -45,37 +53,47 @@ import type {
 
 export default function InfusionesScreen() {
 
-  // ------------------------------------------------
+  // ==================================================
   // PARÁMETROS
-  // ------------------------------------------------
+  // ==================================================
 
   const parametros =
     useLocalSearchParams<{
       peso?: string | string[];
       origenPeso?: OrigenPeso;
+      alergias?: string | string[];
     }>();
 
-  // ------------------------------------------------
-  // VALIDAR PESO
-  // ------------------------------------------------
+  // ==================================================
+  // PESO
+  // ==================================================
 
   const peso =
     obtenerPesoDesdeParametro(
       parametros.peso
     );
 
-  // ------------------------------------------------
+  // ==================================================
   // ORIGEN DEL PESO
-  // ------------------------------------------------
+  // ==================================================
 
   const origenPeso:
     OrigenPeso =
       parametros.origenPeso ??
       'medido';
 
-  // ------------------------------------------------
+  // ==================================================
+  // ALERGIAS
+  // ==================================================
+
+  const alergias =
+    deserializarAlergias(
+      parametros.alergias
+    );
+
+  // ==================================================
   // BUSCADOR
-  // ------------------------------------------------
+  // ==================================================
 
   const [
     busqueda,
@@ -99,18 +117,14 @@ export default function InfusionesScreen() {
   // CALCULAR INFUSIONES
   // ==================================================
 
-  // El cálculo solamente se ejecuta
-  // después de confirmar que el peso
-  // es válido.
-
   const infusiones =
     calcularInfusiones(
       peso
     );
 
-  // ------------------------------------------------
+  // ==================================================
   // FILTRAR INFUSIONES
-  // ------------------------------------------------
+  // ==================================================
 
   const infusionesFiltradas =
     infusiones.filter(
@@ -168,6 +182,69 @@ export default function InfusionesScreen() {
         />
 
         {/* ======================================== */}
+        {/* ALERGIAS */}
+        {/* ======================================== */}
+
+        {alergias.length > 0 && (
+
+          <View
+            style={
+              styles.alergiasContainer
+            }
+          >
+
+            <Text
+              style={
+                styles.alergiasTitulo
+              }
+            >
+              ⚠ Alergias declaradas
+            </Text>
+
+            <Text
+              style={
+                styles.alergiasDescripcion
+              }
+            >
+              Las infusiones que coincidan
+              con una alergia declarada
+              serán destacadas.
+            </Text>
+
+            {alergias.map(
+              (
+                alergia,
+                indice
+              ) => (
+
+                <Text
+                  key={
+                    `${alergia}-${indice}`
+                  }
+                  style={
+                    styles.alergiaNombre
+                  }
+                >
+                  • {alergia}
+                </Text>
+              )
+            )}
+
+            <Text
+              style={
+                styles.alergiasNota
+              }
+            >
+              La aplicación no infiere
+              alergias cruzadas ni
+              recomienda medicamentos
+              alternativos.
+            </Text>
+
+          </View>
+        )}
+
+        {/* ======================================== */}
         {/* BUSCADOR */}
         {/* ======================================== */}
 
@@ -214,6 +291,9 @@ export default function InfusionesScreen() {
               }
               infusion={
                 infusion
+              }
+              alergias={
+                alergias
               }
             />
 
@@ -283,11 +363,19 @@ export default function InfusionesScreen() {
 interface TarjetaInfusionProps {
   infusion:
     ResultadoInfusion;
+
+  alergias:
+    string[];
 }
 
 function TarjetaInfusion({
   infusion,
+  alergias,
 }: TarjetaInfusionProps) {
+
+  // ==================================================
+  // ESTADO
+  // ==================================================
 
   const bloqueada =
     infusion.estado ===
@@ -297,11 +385,28 @@ function TarjetaInfusion({
     infusion.estado ===
     'informativa';
 
+  // ==================================================
+  // COMPROBAR ALERGIA
+  // ==================================================
+
+  const tieneAlergia =
+    medicamentoCoincideConAlergia(
+      infusion.nombre,
+      alergias
+    );
+
+  // ==================================================
+  // INTERFAZ
+  // ==================================================
+
   return (
     <View
-      style={
-        styles.tarjeta
-      }
+      style={[
+        styles.tarjeta,
+
+        tieneAlergia &&
+          styles.tarjetaConAlergia,
+      ]}
     >
 
       {/* ======================================== */}
@@ -324,27 +429,79 @@ function TarjetaInfusion({
           }
         </Text>
 
-        {bloqueada && (
-          <Text
-            style={
-              styles.estadoBloqueado
-            }
-          >
-            PENDIENTE
-          </Text>
-        )}
+        <View
+          style={
+            styles.estadosContainer
+          }
+        >
 
-        {informativa && (
-          <Text
-            style={
-              styles.estadoInformativo
-            }
-          >
-            INFO
-          </Text>
-        )}
+          {bloqueada && (
+
+            <Text
+              style={
+                styles.estadoBloqueado
+              }
+            >
+              PENDIENTE
+            </Text>
+          )}
+
+          {informativa && (
+
+            <Text
+              style={
+                styles.estadoInformativo
+              }
+            >
+              INFO
+            </Text>
+          )}
+
+        </View>
 
       </View>
+
+      {/* ======================================== */}
+      {/* ALERTA DE ALERGIA */}
+      {/* ======================================== */}
+
+      {tieneAlergia && (
+
+        <View
+          style={
+            styles.alertaAlergia
+          }
+        >
+
+          <Text
+            style={
+              styles.alertaAlergiaTitulo
+            }
+          >
+            ⚠ ALERGIA REGISTRADA
+          </Text>
+
+          <Text
+            style={
+              styles.alertaAlergiaTexto
+            }
+          >
+            El paciente tiene registrada
+            una alergia declarada a este
+            medicamento.
+          </Text>
+
+          <Text
+            style={
+              styles.alertaAlergiaDetalle
+            }
+          >
+            Verificar antes de su
+            administración.
+          </Text>
+
+        </View>
+      )}
 
       {/* ======================================== */}
       {/* INFUSIÓN BLOQUEADA */}
@@ -612,6 +769,10 @@ function formatearNumero(
 const styles =
   StyleSheet.create({
 
+    // ==================================================
+    // PANTALLA
+    // ==================================================
+
     container: {
       flex: 1,
       backgroundColor:
@@ -624,9 +785,9 @@ const styles =
       paddingBottom: 40,
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // TÍTULO
-    // ------------------------------------------------
+    // ==================================================
 
     titulo: {
       fontSize: 28,
@@ -634,9 +795,52 @@ const styles =
       marginBottom: 20,
     },
 
-    // ------------------------------------------------
+    // ==================================================
+    // ALERGIAS
+    // ==================================================
+
+    alergiasContainer: {
+      backgroundColor:
+        '#FDECEC',
+      borderWidth: 1,
+      borderColor:
+        '#F5B7B1',
+      borderRadius: 12,
+      padding: 16,
+      marginBottom: 20,
+    },
+
+    alergiasTitulo: {
+      fontSize: 17,
+      fontWeight: '700',
+      color: '#842029',
+    },
+
+    alergiasDescripcion: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: '#842029',
+      marginTop: 5,
+      marginBottom: 7,
+    },
+
+    alergiaNombre: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: '#842029',
+      marginTop: 3,
+    },
+
+    alergiasNota: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: '#842029',
+      marginTop: 10,
+    },
+
+    // ==================================================
     // BUSCADOR
-    // ------------------------------------------------
+    // ==================================================
 
     buscador: {
       backgroundColor:
@@ -651,9 +855,9 @@ const styles =
       marginBottom: 16,
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // DESCRIPCIÓN
-    // ------------------------------------------------
+    // ==================================================
 
     descripcion: {
       fontSize: 14,
@@ -662,9 +866,9 @@ const styles =
       marginBottom: 22,
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // TARJETA
-    // ------------------------------------------------
+    // ==================================================
 
     tarjeta: {
       backgroundColor:
@@ -672,6 +876,12 @@ const styles =
       borderRadius: 14,
       padding: 18,
       marginBottom: 14,
+    },
+
+    tarjetaConAlergia: {
+      borderWidth: 2,
+      borderColor:
+        '#B00020',
     },
 
     encabezadoTarjeta: {
@@ -688,9 +898,14 @@ const styles =
       flex: 1,
     },
 
-    // ------------------------------------------------
+    estadosContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+
+    // ==================================================
     // ESTADOS
-    // ------------------------------------------------
+    // ==================================================
 
     estadoBloqueado: {
       fontSize: 11,
@@ -705,9 +920,45 @@ const styles =
       marginLeft: 10,
     },
 
-    // ------------------------------------------------
+    // ==================================================
+    // ALERTA DE ALERGIA
+    // ==================================================
+
+    alertaAlergia: {
+      backgroundColor:
+        '#FDECEC',
+      borderWidth: 1,
+      borderColor:
+        '#F5B7B1',
+      borderRadius: 10,
+      padding: 12,
+      marginBottom: 12,
+    },
+
+    alertaAlergiaTitulo: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: '#842029',
+    },
+
+    alertaAlergiaTexto: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: '#842029',
+      marginTop: 4,
+    },
+
+    alertaAlergiaDetalle: {
+      fontSize: 12,
+      lineHeight: 17,
+      fontWeight: '700',
+      color: '#842029',
+      marginTop: 5,
+    },
+
+    // ==================================================
     // DATOS
-    // ------------------------------------------------
+    // ==================================================
 
     filaDato: {
       flexDirection: 'row',
@@ -738,9 +989,9 @@ const styles =
       flex: 1,
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // OBSERVACIÓN
-    // ------------------------------------------------
+    // ==================================================
 
     observacion: {
       fontSize: 13,
@@ -749,9 +1000,9 @@ const styles =
       marginTop: 12,
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // BLOQUEADA
-    // ------------------------------------------------
+    // ==================================================
 
     advertenciaBloqueada: {
       paddingVertical: 10,
@@ -763,9 +1014,9 @@ const styles =
       fontWeight: '700',
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // SIN RESULTADOS
-    // ------------------------------------------------
+    // ==================================================
 
     sinResultados: {
       backgroundColor:
@@ -780,9 +1031,9 @@ const styles =
       color: '#666666',
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // VOLVER
-    // ------------------------------------------------
+    // ==================================================
 
     botonVolver: {
       borderWidth: 1,

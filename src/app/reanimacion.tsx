@@ -36,6 +36,12 @@ import {
   obtenerPesoDesdeParametro,
 } from '@/domain/patient/routeWeight';
 
+import {
+  deserializarAlergias,
+  medicamentoTieneAlergia,
+  serializarAlergias,
+} from '@/domain/patient/allergies';
+
 import PesoInvalidoScreen
   from '@/components/PesoInvalidoScreen';
 
@@ -49,33 +55,48 @@ import type {
 
 export default function ReanimacionScreen() {
 
-  // ------------------------------------------------
+  // ==================================================
   // PARÁMETROS
-  // ------------------------------------------------
+  // ==================================================
 
   const parametros =
     useLocalSearchParams<{
       peso?: string | string[];
       origenPeso?: OrigenPeso;
+      alergias?: string | string[];
     }>();
 
-  // ------------------------------------------------
-  // VALIDAR PESO
-  // ------------------------------------------------
+  // ==================================================
+  // PESO
+  // ==================================================
 
   const peso =
     obtenerPesoDesdeParametro(
       parametros.peso
     );
 
-  // ------------------------------------------------
+  // ==================================================
   // ORIGEN DEL PESO
-  // ------------------------------------------------
+  // ==================================================
 
   const origenPeso:
     OrigenPeso =
       parametros.origenPeso ??
       'medido';
+
+  // ==================================================
+  // ALERGIAS
+  // ==================================================
+
+  const alergias =
+    deserializarAlergias(
+      parametros.alergias
+    );
+
+  const alergiasSerializadas =
+    serializarAlergias(
+      alergias
+    );
 
   // ==================================================
   // PROTECCIÓN ANTE PESO INVÁLIDO
@@ -89,9 +110,9 @@ export default function ReanimacionScreen() {
     );
   }
 
-  // ------------------------------------------------
+  // ==================================================
   // ESTADOS DEL PESO
-  // ------------------------------------------------
+  // ==================================================
 
   const pesoEsEstimado =
     origenPeso ===
@@ -99,6 +120,16 @@ export default function ReanimacionScreen() {
 
   const pesoSobreRangoHabitual =
     peso > 30;
+
+  // ==================================================
+  // ALERGIA A ADRENALINA
+  // ==================================================
+
+  const alergiaAdrenalina =
+    medicamentoTieneAlergia(
+      'Adrenalina',
+      alergias
+    );
 
   // ==================================================
   // CÁLCULOS
@@ -268,6 +299,85 @@ export default function ReanimacionScreen() {
         </View>
 
         {/* ======================================== */}
+        {/* ALERGIAS DECLARADAS */}
+        {/* ======================================== */}
+
+        {alergias.length > 0 && (
+
+          <View
+            style={
+              styles.alergiasContainer
+            }
+          >
+
+            <Text
+              style={
+                styles.alergiasTitulo
+              }
+            >
+              ⚠ Alergias declaradas
+            </Text>
+
+            <Text
+              style={
+                styles.alergiasDescripcion
+              }
+            >
+              Alergias registradas para
+              esta consulta:
+            </Text>
+
+            {alergias.map(
+              (
+                alergia,
+                indice
+              ) => (
+
+                <View
+                  key={
+                    `${alergia}-${indice}`
+                  }
+                  style={
+                    styles.alergiaFila
+                  }
+                >
+
+                  <Text
+                    style={
+                      styles.alergiaPunto
+                    }
+                  >
+                    •
+                  </Text>
+
+                  <Text
+                    style={
+                      styles.alergiaNombre
+                    }
+                  >
+                    {alergia}
+                  </Text>
+
+                </View>
+              )
+            )}
+
+            <Text
+              style={
+                styles.alergiasNota
+              }
+            >
+              Se mostrarán advertencias
+              únicamente cuando exista
+              una coincidencia directa
+              con el nombre de un
+              medicamento.
+            </Text>
+
+          </View>
+        )}
+
+        {/* ======================================== */}
         {/* INFORMACIÓN PRIORITARIA */}
         {/* ======================================== */}
 
@@ -284,9 +394,11 @@ export default function ReanimacionScreen() {
         {/* ======================================== */}
 
         <View
-          style={
-            styles.tarjeta
-          }
+          style={[
+            styles.tarjeta,
+            alergiaAdrenalina &&
+              styles.tarjetaConAlergia,
+          ]}
         >
 
           <Text
@@ -324,6 +436,39 @@ export default function ReanimacionScreen() {
                 VÍA IV / IO
               </Text>
             </View>
+
+            {/* ------------------------------------ */}
+            {/* ALERTA DE ALERGIA */}
+            {/* ------------------------------------ */}
+
+            {alergiaAdrenalina && (
+
+              <View
+                style={
+                  styles.alertaAlergia
+                }
+              >
+
+                <Text
+                  style={
+                    styles.alertaAlergiaTitulo
+                  }
+                >
+                  ⚠ ALERGIA REGISTRADA
+                </Text>
+
+                <Text
+                  style={
+                    styles.alertaAlergiaTexto
+                  }
+                >
+                  El paciente tiene
+                  registrada una alergia
+                  declarada a Adrenalina.
+                </Text>
+
+              </View>
+            )}
 
             <Text
               style={
@@ -401,6 +546,8 @@ export default function ReanimacionScreen() {
           style={[
             styles.tarjeta,
             styles.tarjetaTet,
+            alergiaAdrenalina &&
+              styles.tarjetaConAlergia,
           ]}
         >
 
@@ -439,6 +586,39 @@ export default function ReanimacionScreen() {
                 VÍA TET
               </Text>
             </View>
+
+            {/* ------------------------------------ */}
+            {/* ALERTA DE ALERGIA */}
+            {/* ------------------------------------ */}
+
+            {alergiaAdrenalina && (
+
+              <View
+                style={
+                  styles.alertaAlergia
+                }
+              >
+
+                <Text
+                  style={
+                    styles.alertaAlergiaTitulo
+                  }
+                >
+                  ⚠ ALERGIA REGISTRADA
+                </Text>
+
+                <Text
+                  style={
+                    styles.alertaAlergiaTexto
+                  }
+                >
+                  El paciente tiene
+                  registrada una alergia
+                  declarada a Adrenalina.
+                </Text>
+
+              </View>
+            )}
 
             <Text
               style={
@@ -509,6 +689,7 @@ export default function ReanimacionScreen() {
                 styles.advertenciaTet
               }
             >
+
               <Text
                 style={
                   styles.advertenciaTetTexto
@@ -518,6 +699,7 @@ export default function ReanimacionScreen() {
                 dosis de Adrenalina
                 IV / IO.
               </Text>
+
             </View>
 
           </View>
@@ -915,6 +1097,9 @@ export default function ReanimacionScreen() {
                   peso.toString(),
 
                 origenPeso,
+
+                alergias:
+                  alergiasSerializadas,
               },
             })
           }
@@ -948,6 +1133,9 @@ export default function ReanimacionScreen() {
                   peso.toString(),
 
                 origenPeso,
+
+                alergias:
+                  alergiasSerializadas,
               },
             })
           }
@@ -1033,16 +1221,16 @@ const styles =
       marginBottom: 24,
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // PESO
-    // ------------------------------------------------
+    // ==================================================
 
     pesoContainer: {
       backgroundColor:
         '#FFFFFF',
       borderRadius: 14,
       padding: 20,
-      marginBottom: 28,
+      marginBottom: 20,
     },
 
     pesoLabel: {
@@ -1055,10 +1243,6 @@ const styles =
       fontWeight: '700',
       marginTop: 5,
     },
-
-    // ------------------------------------------------
-    // PESO ESTIMADO
-    // ------------------------------------------------
 
     advertenciaPesoEstimado: {
       backgroundColor:
@@ -1083,10 +1267,6 @@ const styles =
       lineHeight: 20,
       color: '#664D03',
     },
-
-    // ------------------------------------------------
-    // PESO > 30 KG
-    // ------------------------------------------------
 
     advertenciaPesoAlto: {
       backgroundColor:
@@ -1119,9 +1299,62 @@ const styles =
       marginTop: 6,
     },
 
-    // ------------------------------------------------
+    // ==================================================
+    // ALERGIAS
+    // ==================================================
+
+    alergiasContainer: {
+      backgroundColor:
+        '#FDECEC',
+      borderWidth: 1,
+      borderColor:
+        '#F5B7B1',
+      borderRadius: 14,
+      padding: 18,
+      marginBottom: 28,
+    },
+
+    alergiasTitulo: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: '#842029',
+    },
+
+    alergiasDescripcion: {
+      fontSize: 14,
+      color: '#842029',
+      marginTop: 5,
+      marginBottom: 8,
+    },
+
+    alergiaFila: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 4,
+    },
+
+    alergiaPunto: {
+      fontSize: 18,
+      color: '#842029',
+      marginRight: 7,
+    },
+
+    alergiaNombre: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: '#842029',
+    },
+
+    alergiasNota: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: '#842029',
+      marginTop: 12,
+    },
+
+    // ==================================================
     // INFORMACIÓN
-    // ------------------------------------------------
+    // ==================================================
 
     seccionTitulo: {
       fontSize: 20,
@@ -1143,6 +1376,12 @@ const styles =
       borderWidth: 1,
       borderColor:
         '#E0A800',
+    },
+
+    tarjetaConAlergia: {
+      borderWidth: 2,
+      borderColor:
+        '#B00020',
     },
 
     numero: {
@@ -1179,9 +1418,38 @@ const styles =
       color: '#777777',
     },
 
-    // ------------------------------------------------
+    // ==================================================
+    // ALERTA ALERGIA
+    // ==================================================
+
+    alertaAlergia: {
+      backgroundColor:
+        '#FDECEC',
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor:
+        '#F5B7B1',
+      padding: 12,
+      marginTop: 10,
+      marginBottom: 5,
+    },
+
+    alertaAlergiaTitulo: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: '#842029',
+    },
+
+    alertaAlergiaTexto: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: '#842029',
+      marginTop: 4,
+    },
+
+    // ==================================================
     // VÍA IV / IO
-    // ------------------------------------------------
+    // ==================================================
 
     viaPrincipal: {
       alignSelf: 'flex-start',
@@ -1200,9 +1468,9 @@ const styles =
       color: '#1565C0',
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // VÍA TET
-    // ------------------------------------------------
+    // ==================================================
 
     viaTet: {
       alignSelf: 'flex-start',
@@ -1236,9 +1504,9 @@ const styles =
       fontWeight: '600',
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // BOTONES
-    // ------------------------------------------------
+    // ==================================================
 
     botonEquipamiento: {
       marginTop: 24,

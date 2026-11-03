@@ -11,6 +11,15 @@ import type {
   MetadataReferenciaOMS,
 } from './clinicalWeightTables';
 
+import {
+  validarTablasPerfilHospital,
+} from './weightEstimationProfile';
+
+import type {
+  PerfilEstimacionHospital,
+  SexoPerfilEstimacion,
+} from './weightEstimationProfile';
+
 // ==================================================
 // TIPOS GENERALES
 // ==================================================
@@ -20,16 +29,34 @@ export type SexoPaciente =
   | 'masculino';
 
 export type MetodoEstimacionPeso =
-  'oms-referencia';
+  | 'oms-referencia'
+  | 'perfil-hospital';
 
 export type EstadoEstimacionPeso =
   | 'pendiente'
   | 'calculado';
 
-export type MetodoReferenciaOMS =
+export type MetodoReferenciaPeso =
   | 'peso-longitud'
   | 'peso-estatura'
   | 'imc-edad';
+
+// Mantener este nombre evita romper
+// los archivos que ya lo utilizan.
+export type MetodoReferenciaOMS =
+  MetodoReferenciaPeso;
+
+// ==================================================
+// METADATA PERFIL HOSPITAL
+// ==================================================
+
+export interface MetadataReferenciaHospital {
+  perfilId: string;
+  nombre: string;
+  fuente: string;
+  version: string;
+  fechaImportacion: string;
+}
 
 // ==================================================
 // LÍMITE PEDIÁTRICO
@@ -49,9 +76,14 @@ export function edadDentroDeRangoEstimacion(
   edadAnios: number,
   edadMeses: number
 ): boolean {
+
   if (
-    !Number.isInteger(edadAnios) ||
-    !Number.isInteger(edadMeses)
+    !Number.isInteger(
+      edadAnios
+    ) ||
+    !Number.isInteger(
+      edadMeses
+    )
   ) {
     return false;
   }
@@ -82,6 +114,7 @@ export function convertirEdadAMeses(
   edadAnios: number,
   edadMeses: number
 ): number {
+
   return (
     edadAnios * 12 +
     edadMeses
@@ -89,13 +122,14 @@ export function convertirEdadAMeses(
 }
 
 // ==================================================
-// SELECCIONAR REFERENCIA OMS
+// SELECCIONAR TIPO DE REFERENCIA SEGÚN EDAD
 // ==================================================
 
-export function obtenerMetodoReferenciaOMS(
+export function obtenerMetodoReferenciaPorEdad(
   edadAnios: number,
   edadMeses: number
-): MetodoReferenciaOMS | null {
+): MetodoReferenciaPeso | null {
+
   if (
     !edadDentroDeRangoEstimacion(
       edadAnios,
@@ -113,6 +147,7 @@ export function obtenerMetodoReferenciaOMS(
 
   // 0 a 23 meses:
   // peso según longitud.
+
   if (
     edadTotalMeses <= 23
   ) {
@@ -121,6 +156,7 @@ export function obtenerMetodoReferenciaOMS(
 
   // 24 a 60 meses:
   // peso según estatura.
+
   if (
     edadTotalMeses <= 60
   ) {
@@ -129,16 +165,30 @@ export function obtenerMetodoReferenciaOMS(
 
   // 61 a 215 meses:
   // IMC según edad.
+
   return 'imc-edad';
 }
 
 // ==================================================
-// DATOS DE ENTRADA
+// FUNCIÓN ANTERIOR PARA COMPATIBILIDAD
 // ==================================================
 
-export interface DatosEstimacionPeso {
-  metodo:
-    'oms-referencia';
+export function obtenerMetodoReferenciaOMS(
+  edadAnios: number,
+  edadMeses: number
+): MetodoReferenciaOMS | null {
+
+  return obtenerMetodoReferenciaPorEdad(
+    edadAnios,
+    edadMeses
+  );
+}
+
+// ==================================================
+// DATOS BASE
+// ==================================================
+
+interface DatosBaseEstimacionPeso {
 
   edadAnios:
     number;
@@ -154,10 +204,44 @@ export interface DatosEstimacionPeso {
 }
 
 // ==================================================
+// DATOS OMS
+// ==================================================
+
+export interface DatosEstimacionPesoOMS
+  extends DatosBaseEstimacionPeso {
+
+  metodo:
+    'oms-referencia';
+}
+
+// ==================================================
+// DATOS PERFIL HOSPITAL
+// ==================================================
+
+export interface DatosEstimacionPesoHospital
+  extends DatosBaseEstimacionPeso {
+
+  metodo:
+    'perfil-hospital';
+
+  perfil:
+    PerfilEstimacionHospital;
+}
+
+// ==================================================
+// DATOS DE ENTRADA
+// ==================================================
+
+export type DatosEstimacionPeso =
+  | DatosEstimacionPesoOMS
+  | DatosEstimacionPesoHospital;
+
+// ==================================================
 // RESULTADO
 // ==================================================
 
 export interface ResultadoEstimacionPeso {
+
   estado:
     EstadoEstimacionPeso;
 
@@ -167,6 +251,11 @@ export interface ResultadoEstimacionPeso {
   metodo:
     MetodoEstimacionPeso;
 
+  metodoReferencia:
+    MetodoReferenciaPeso | null;
+
+  // Se mantiene para no romper la interfaz actual.
+  // Solo tendrá valor cuando el método sea OMS.
   metodoReferenciaOMS:
     MetodoReferenciaOMS | null;
 
@@ -175,121 +264,158 @@ export interface ResultadoEstimacionPeso {
 
   referenciaOMS:
     MetadataReferenciaOMS | null;
+
+  referenciaHospital:
+    MetadataReferenciaHospital | null;
 }
 
 // ==================================================
-// FUNCIÓN PRINCIPAL
+// COMPARAR NÚMEROS
 // ==================================================
 
-export function estimarPeso(
-  datos: DatosEstimacionPeso
+function numerosIguales(
+  a: number,
+  b: number
+): boolean {
+
+  return (
+    Math.abs(
+      a - b
+    ) <
+    0.000001
+  );
+}
+
+// ==================================================
+// METADATA DEL PERFIL HOSPITAL
+// ==================================================
+
+function obtenerMetadataHospital(
+  perfil:
+    PerfilEstimacionHospital
+): MetadataReferenciaHospital {
+
+  return {
+
+    perfilId:
+      perfil.id,
+
+    nombre:
+      perfil.nombre,
+
+    fuente:
+      perfil.fuente,
+
+    version:
+      perfil.version,
+
+    fechaImportacion:
+      perfil.fechaImportacion,
+  };
+}
+
+// ==================================================
+// RESULTADO PENDIENTE
+// ==================================================
+
+function crearResultadoPendiente(
+  metodo:
+    MetodoEstimacionPeso,
+  metodoReferencia:
+    MetodoReferenciaPeso | null,
+  observacion:
+    string,
+  referenciaOMS:
+    MetadataReferenciaOMS | null = null,
+  referenciaHospital:
+    MetadataReferenciaHospital | null = null
 ): ResultadoEstimacionPeso {
 
-  // ------------------------------------------------
-  // VALIDAR EDAD
-  // ------------------------------------------------
+  return {
 
-  if (
-    !edadDentroDeRangoEstimacion(
-      datos.edadAnios,
-      datos.edadMeses
-    )
-  ) {
-    return {
-      estado:
-        'pendiente',
+    estado:
+      'pendiente',
 
-      pesoKg:
-        null,
+    pesoKg:
+      null,
 
-      metodo:
-        'oms-referencia',
+    metodo,
 
-      metodoReferenciaOMS:
-        null,
+    metodoReferencia,
 
-      observacion:
-        'La estimación de peso está disponible solamente para pacientes desde 0 años hasta 17 años y 11 meses.',
+    metodoReferenciaOMS:
+      metodo ===
+      'oms-referencia'
+        ? metodoReferencia
+        : null,
 
-      referenciaOMS:
-        null,
-    };
-  }
+    observacion,
 
-  // ------------------------------------------------
-  // VALIDAR LONGITUD / ESTATURA
-  // ------------------------------------------------
+    referenciaOMS,
 
-  if (
-    !Number.isFinite(
-      datos.estaturaCm
-    ) ||
-    datos.estaturaCm <= 0
-  ) {
-    return {
-      estado:
-        'pendiente',
+    referenciaHospital,
+  };
+}
 
-      pesoKg:
-        null,
+// ==================================================
+// RESULTADO CALCULADO
+// ==================================================
 
-      metodo:
-        'oms-referencia',
+function crearResultadoCalculado(
+  pesoKg:
+    number,
+  metodo:
+    MetodoEstimacionPeso,
+  metodoReferencia:
+    MetodoReferenciaPeso,
+  observacion:
+    string,
+  referenciaOMS:
+    MetadataReferenciaOMS | null = null,
+  referenciaHospital:
+    MetadataReferenciaHospital | null = null
+): ResultadoEstimacionPeso {
 
-      metodoReferenciaOMS:
-        null,
+  return {
 
-      observacion:
-        'La longitud o estatura ingresada no es válida.',
+    estado:
+      'calculado',
 
-      referenciaOMS:
-        null,
-    };
-  }
+    pesoKg:
+      redondearPesoKg(
+        pesoKg
+      ),
 
-  // ------------------------------------------------
-  // EDAD TOTAL EN MESES
-  // ------------------------------------------------
+    metodo,
 
-  const edadTotalMeses =
-    convertirEdadAMeses(
-      datos.edadAnios,
-      datos.edadMeses
-    );
+    metodoReferencia,
 
-  // ------------------------------------------------
-  // DETERMINAR REFERENCIA
-  // ------------------------------------------------
+    metodoReferenciaOMS:
+      metodo ===
+      'oms-referencia'
+        ? metodoReferencia
+        : null,
 
-  const metodoReferencia =
-    obtenerMetodoReferenciaOMS(
-      datos.edadAnios,
-      datos.edadMeses
-    );
+    observacion,
 
-  if (
-    metodoReferencia === null
-  ) {
-    return {
-      estado:
-        'pendiente',
+    referenciaOMS,
 
-      pesoKg:
-        null,
+    referenciaHospital,
+  };
+}
 
-      metodo:
-        'oms-referencia',
+// ==================================================
+// ESTIMACIÓN OMS
+// ==================================================
 
-      metodoReferenciaOMS:
-        null,
-
-      observacion:
-        'No fue posible determinar la referencia OMS correspondiente.',
-
-      referenciaOMS:
-        null,
-    };
-  }
+function estimarPesoOMS(
+  datos:
+    DatosEstimacionPesoOMS,
+  metodoReferencia:
+    MetodoReferenciaPeso,
+  edadTotalMeses:
+    number
+): ResultadoEstimacionPeso {
 
   const metadata =
     obtenerMetadataOMS(
@@ -305,6 +431,7 @@ export function estimarPeso(
     metodoReferencia ===
     'peso-longitud'
   ) {
+
     const peso =
       buscarPesoOMSporLongitud(
         datos.estaturaCm,
@@ -314,48 +441,22 @@ export function estimarPeso(
     if (
       peso === null
     ) {
-      return {
-        estado:
-          'pendiente',
 
-        pesoKg:
-          null,
-
-        metodo:
-          'oms-referencia',
-
-        metodoReferenciaOMS:
-          'peso-longitud',
-
-        observacion:
-          'No existe un valor de referencia OMS para la longitud ingresada.',
-
-        referenciaOMS:
-          metadata,
-      };
+      return crearResultadoPendiente(
+        'oms-referencia',
+        'peso-longitud',
+        'No existe un valor de referencia OMS para la longitud ingresada.',
+        metadata
+      );
     }
 
-    return {
-      estado:
-        'calculado',
-
-      pesoKg:
-        redondearPesoKg(
-          peso
-        ),
-
-      metodo:
-        'oms-referencia',
-
-      metodoReferenciaOMS:
-        'peso-longitud',
-
-      observacion:
-        'Peso de referencia estimado utilizando la mediana OMS 2006 de peso para longitud.',
-
-      referenciaOMS:
-        metadata,
-    };
+    return crearResultadoCalculado(
+      peso,
+      'oms-referencia',
+      'peso-longitud',
+      'Peso de referencia estimado utilizando la mediana OMS 2006 de peso para longitud.',
+      metadata
+    );
   }
 
   // =================================================
@@ -367,6 +468,7 @@ export function estimarPeso(
     metodoReferencia ===
     'peso-estatura'
   ) {
+
     const peso =
       buscarPesoOMSporEstatura(
         datos.estaturaCm,
@@ -376,48 +478,22 @@ export function estimarPeso(
     if (
       peso === null
     ) {
-      return {
-        estado:
-          'pendiente',
 
-        pesoKg:
-          null,
-
-        metodo:
-          'oms-referencia',
-
-        metodoReferenciaOMS:
-          'peso-estatura',
-
-        observacion:
-          'No existe un valor de referencia OMS para la estatura ingresada.',
-
-        referenciaOMS:
-          metadata,
-      };
+      return crearResultadoPendiente(
+        'oms-referencia',
+        'peso-estatura',
+        'No existe un valor de referencia OMS para la estatura ingresada.',
+        metadata
+      );
     }
 
-    return {
-      estado:
-        'calculado',
-
-      pesoKg:
-        redondearPesoKg(
-          peso
-        ),
-
-      metodo:
-        'oms-referencia',
-
-      metodoReferenciaOMS:
-        'peso-estatura',
-
-      observacion:
-        'Peso de referencia estimado utilizando la mediana OMS 2006 de peso para estatura.',
-
-      referenciaOMS:
-        metadata,
-    };
+    return crearResultadoCalculado(
+      peso,
+      'oms-referencia',
+      'peso-estatura',
+      'Peso de referencia estimado utilizando la mediana OMS 2006 de peso para estatura.',
+      metadata
+    );
   }
 
   // =================================================
@@ -434,25 +510,13 @@ export function estimarPeso(
   if (
     imcMediana === null
   ) {
-    return {
-      estado:
-        'pendiente',
 
-      pesoKg:
-        null,
-
-      metodo:
-        'oms-referencia',
-
-      metodoReferenciaOMS:
-        'imc-edad',
-
-      observacion:
-        'No existe un valor de referencia OMS de IMC para la edad ingresada.',
-
-      referenciaOMS:
-        metadata,
-    };
+    return crearResultadoPendiente(
+      'oms-referencia',
+      'imc-edad',
+      'No existe un valor de referencia OMS de IMC para la edad ingresada.',
+      metadata
+    );
   }
 
   const pesoCalculado =
@@ -461,25 +525,301 @@ export function estimarPeso(
       datos.estaturaCm
     );
 
-  return {
-    estado:
-      'calculado',
+  return crearResultadoCalculado(
+    pesoCalculado,
+    'oms-referencia',
+    'imc-edad',
+    'Peso de referencia estimado a partir de la mediana de IMC para la edad OMS 2007 y la estatura ingresada.',
+    metadata
+  );
+}
 
-    pesoKg:
-      redondearPesoKg(
-        pesoCalculado
-      ),
+// ==================================================
+// ESTIMACIÓN PERFIL HOSPITAL
+// ==================================================
 
-    metodo:
-      'oms-referencia',
+function estimarPesoHospital(
+  datos:
+    DatosEstimacionPesoHospital,
+  metodoReferencia:
+    MetodoReferenciaPeso,
+  edadTotalMeses:
+    number
+): ResultadoEstimacionPeso {
 
-    metodoReferenciaOMS:
+  // =================================================
+  // VALIDAR PERFIL
+  // =================================================
+
+  const validacion =
+    validarTablasPerfilHospital(
+      datos.perfil.tablas
+    );
+
+  const metadata =
+    obtenerMetadataHospital(
+      datos.perfil
+    );
+
+  if (
+    !validacion.valido
+  ) {
+
+    return crearResultadoPendiente(
+      'perfil-hospital',
+      metodoReferencia,
+      'El perfil hospital activo contiene datos inválidos y no puede utilizarse para estimar el peso.',
+      null,
+      metadata
+    );
+  }
+
+  const sexo:
+    SexoPerfilEstimacion =
+      datos.sexo;
+
+  // =================================================
+  // 0 A 23 MESES
+  // PESO PARA LONGITUD
+  // =================================================
+
+  if (
+    metodoReferencia ===
+    'peso-longitud'
+  ) {
+
+    const fila =
+      datos.perfil.tablas
+        .pesoLongitud
+        .find(
+          (
+            referencia
+          ) =>
+            referencia.sexo ===
+              sexo &&
+            numerosIguales(
+              referencia.longitudCm,
+              datos.estaturaCm
+            )
+        );
+
+    if (
+      fila === undefined
+    ) {
+
+      return crearResultadoPendiente(
+        'perfil-hospital',
+        'peso-longitud',
+        'El perfil hospital activo no contiene una referencia exacta para la longitud ingresada.',
+        null,
+        metadata
+      );
+    }
+
+    return crearResultadoCalculado(
+      fila.pesoKg,
+      'perfil-hospital',
+      'peso-longitud',
+      'Peso de referencia estimado utilizando la tabla institucional de peso para longitud.',
+      null,
+      metadata
+    );
+  }
+
+  // =================================================
+  // 24 A 60 MESES
+  // PESO PARA ESTATURA
+  // =================================================
+
+  if (
+    metodoReferencia ===
+    'peso-estatura'
+  ) {
+
+    const fila =
+      datos.perfil.tablas
+        .pesoEstatura
+        .find(
+          (
+            referencia
+          ) =>
+            referencia.sexo ===
+              sexo &&
+            numerosIguales(
+              referencia.estaturaCm,
+              datos.estaturaCm
+            )
+        );
+
+    if (
+      fila === undefined
+    ) {
+
+      return crearResultadoPendiente(
+        'perfil-hospital',
+        'peso-estatura',
+        'El perfil hospital activo no contiene una referencia exacta para la estatura ingresada.',
+        null,
+        metadata
+      );
+    }
+
+    return crearResultadoCalculado(
+      fila.pesoKg,
+      'perfil-hospital',
+      'peso-estatura',
+      'Peso de referencia estimado utilizando la tabla institucional de peso para estatura.',
+      null,
+      metadata
+    );
+  }
+
+  // =================================================
+  // 61 A 215 MESES
+  // IMC PARA EDAD
+  // =================================================
+
+  const filaImc =
+    datos.perfil.tablas
+      .imcEdad
+      .find(
+        (
+          referencia
+        ) =>
+          referencia.sexo ===
+            sexo &&
+          referencia.edadMeses ===
+            edadTotalMeses
+      );
+
+  if (
+    filaImc === undefined
+  ) {
+
+    return crearResultadoPendiente(
+      'perfil-hospital',
       'imc-edad',
+      'El perfil hospital activo no contiene una referencia exacta de IMC para la edad ingresada.',
+      null,
+      metadata
+    );
+  }
 
-    observacion:
-      'Peso de referencia estimado a partir de la mediana de IMC para la edad OMS 2007 y la estatura ingresada.',
+  const pesoCalculado =
+    calcularPesoDesdeImc(
+      filaImc.imc,
+      datos.estaturaCm
+    );
 
-    referenciaOMS:
-      metadata,
-  };
+  return crearResultadoCalculado(
+    pesoCalculado,
+    'perfil-hospital',
+    'imc-edad',
+    'Peso de referencia estimado utilizando la tabla institucional de IMC para edad y la estatura ingresada.',
+    null,
+    metadata
+  );
+}
+
+// ==================================================
+// FUNCIÓN PRINCIPAL
+// ==================================================
+
+export function estimarPeso(
+  datos:
+    DatosEstimacionPeso
+): ResultadoEstimacionPeso {
+
+  // ------------------------------------------------
+  // VALIDAR EDAD
+  // ------------------------------------------------
+
+  if (
+    !edadDentroDeRangoEstimacion(
+      datos.edadAnios,
+      datos.edadMeses
+    )
+  ) {
+
+    return crearResultadoPendiente(
+      datos.metodo,
+      null,
+      'La estimación de peso está disponible solamente para pacientes desde 0 años hasta 17 años y 11 meses.'
+    );
+  }
+
+  // ------------------------------------------------
+  // VALIDAR LONGITUD / ESTATURA
+  // ------------------------------------------------
+
+  if (
+    !Number.isFinite(
+      datos.estaturaCm
+    ) ||
+    datos.estaturaCm <= 0
+  ) {
+
+    return crearResultadoPendiente(
+      datos.metodo,
+      null,
+      'La longitud o estatura ingresada no es válida.'
+    );
+  }
+
+  // ------------------------------------------------
+  // EDAD TOTAL
+  // ------------------------------------------------
+
+  const edadTotalMeses =
+    convertirEdadAMeses(
+      datos.edadAnios,
+      datos.edadMeses
+    );
+
+  // ------------------------------------------------
+  // DETERMINAR REFERENCIA
+  // ------------------------------------------------
+
+  const metodoReferencia =
+    obtenerMetodoReferenciaPorEdad(
+      datos.edadAnios,
+      datos.edadMeses
+    );
+
+  if (
+    metodoReferencia === null
+  ) {
+
+    return crearResultadoPendiente(
+      datos.metodo,
+      null,
+      'No fue posible determinar la referencia correspondiente.'
+    );
+  }
+
+  // ==================================================
+  // OMS
+  // ==================================================
+
+  if (
+    datos.metodo ===
+    'oms-referencia'
+  ) {
+
+    return estimarPesoOMS(
+      datos,
+      metodoReferencia,
+      edadTotalMeses
+    );
+  }
+
+  // ==================================================
+  // PERFIL HOSPITAL
+  // ==================================================
+
+  return estimarPesoHospital(
+    datos,
+    metodoReferencia,
+    edadTotalMeses
+  );
 }

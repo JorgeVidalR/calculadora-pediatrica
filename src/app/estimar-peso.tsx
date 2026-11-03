@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import {
+  useCallback,
+  useState,
+} from 'react';
 
 import {
   Alert,
@@ -10,7 +13,11 @@ import {
   View,
 } from 'react-native';
 
-import { router } from 'expo-router';
+import {
+  router,
+  useFocusEffect,
+  useLocalSearchParams,
+} from 'expo-router';
 
 import {
   useSQLiteContext,
@@ -27,6 +34,23 @@ import type {
 } from '../domain/patient/estimatedWeight';
 
 import {
+  PERFIL_OMS_PREDETERMINADO,
+} from '../domain/patient/weightEstimationProfile';
+
+import type {
+  PerfilEstimacion,
+} from '../domain/patient/weightEstimationProfile';
+
+import {
+  obtenerPerfilActivo,
+} from '../data/weightEstimation/weightEstimationProfileRepository';
+
+import {
+  deserializarAlergias,
+  serializarAlergias,
+} from '../domain/patient/allergies';
+
+import {
   guardarConsulta,
 } from '../data/history/historyRepository';
 
@@ -36,27 +60,57 @@ import {
 
 export default function EstimarPesoScreen() {
 
+  // ==================================================
+  // PARÁMETROS
+  // ==================================================
+
+  const parametros =
+    useLocalSearchParams<{
+      alergias?: string | string[];
+    }>();
+
+  // ==================================================
+  // ALERGIAS
+  // ==================================================
+
+  const alergias =
+    deserializarAlergias(
+      parametros.alergias
+    );
+
+  const alergiasSerializadas =
+    serializarAlergias(
+      alergias
+    );
+
+  // ==================================================
+  // BASE DE DATOS
+  // ==================================================
+
   const db =
     useSQLiteContext();
 
-  // ------------------------------------------------
+  // ==================================================
   // DATOS DEL PACIENTE
-  // ------------------------------------------------
+  // ==================================================
 
   const [
     edadAnios,
     setEdadAnios,
-  ] = useState('');
+  ] =
+    useState('');
 
   const [
     edadMeses,
     setEdadMeses,
-  ] = useState('');
+  ] =
+    useState('');
 
   const [
     estaturaCm,
     setEstaturaCm,
-  ] = useState('');
+  ] =
+    useState('');
 
   const [
     sexo,
@@ -66,9 +120,9 @@ export default function EstimarPesoScreen() {
       SexoPaciente | null
     >(null);
 
-  // ------------------------------------------------
+  // ==================================================
   // RESULTADO
-  // ------------------------------------------------
+  // ==================================================
 
   const [
     resultadoEstimacion,
@@ -78,9 +132,102 @@ export default function EstimarPesoScreen() {
       ResultadoEstimacionPeso | null
     >(null);
 
-  // ------------------------------------------------
+  // ==================================================
+  // PERFIL ACTIVO
+  // ==================================================
+
+  const [
+    perfilActivo,
+    setPerfilActivo,
+  ] =
+    useState<PerfilEstimacion>(
+      PERFIL_OMS_PREDETERMINADO
+    );
+
+  const [
+    cargandoPerfil,
+    setCargandoPerfil,
+  ] =
+    useState(true);
+
+  // ==================================================
+  // CARGAR PERFIL ACTIVO
+  // ==================================================
+
+  const cargarPerfilActivo =
+    useCallback(
+      async () => {
+
+        try {
+
+          setCargandoPerfil(
+            true
+          );
+
+          const perfil =
+            await obtenerPerfilActivo(
+              db
+            );
+
+          setPerfilActivo(
+            perfil
+          );
+
+          // Si el usuario vuelve desde configuración,
+          // eliminamos cualquier resultado obtenido
+          // con el perfil anterior.
+          setResultadoEstimacion(
+            null
+          );
+
+        } catch (error) {
+
+          console.error(
+            'Error cargando perfil activo:',
+            error
+          );
+
+          // Respaldo seguro.
+          setPerfilActivo(
+            PERFIL_OMS_PREDETERMINADO
+          );
+
+          setResultadoEstimacion(
+            null
+          );
+
+        } finally {
+
+          setCargandoPerfil(
+            false
+          );
+        }
+      },
+      [
+        db,
+      ]
+    );
+
+  // ==================================================
+  // RECARGAR AL ENTRAR / VOLVER DE CONFIGURACIÓN
+  // ==================================================
+
+  useFocusEffect(
+    useCallback(
+      () => {
+
+        void cargarPerfilActivo();
+
+      },
+      [
+        cargarPerfilActivo,
+      ]
+    )
+  );
+
+  // ==================================================
   // PESO ESTIMADO SOBRE 30 KG
-  // ------------------------------------------------
+  // ==================================================
 
   const pesoEstimadoSobre30 =
     resultadoEstimacion !== null &&
@@ -88,7 +235,8 @@ export default function EstimarPesoScreen() {
       'calculado' &&
     resultadoEstimacion.pesoKg !==
       null &&
-    resultadoEstimacion.pesoKg > 30;
+    resultadoEstimacion.pesoKg >
+      30;
 
   // ==================================================
   // CONVERTIR TEXTO A NÚMERO
@@ -140,19 +288,12 @@ export default function EstimarPesoScreen() {
         edadAnios
       );
 
-    // Si meses queda vacío,
-    // se interpreta como 0.
-
     const meses =
       edadMeses.trim() === ''
         ? 0
         : convertirNumero(
             edadMeses
           );
-
-    // ----------------------------------------------
-    // VALIDAR AÑOS
-    // ----------------------------------------------
 
     if (
       !Number.isInteger(
@@ -167,10 +308,6 @@ export default function EstimarPesoScreen() {
 
       return null;
     }
-
-    // ----------------------------------------------
-    // VALIDAR MESES
-    // ----------------------------------------------
 
     if (
       !Number.isInteger(
@@ -198,10 +335,6 @@ export default function EstimarPesoScreen() {
 
       return null;
     }
-
-    // ----------------------------------------------
-    // VALIDAR RANGO PEDIÁTRICO
-    // ----------------------------------------------
 
     if (
       !edadDentroDeRangoEstimacion(
@@ -236,7 +369,23 @@ export default function EstimarPesoScreen() {
     () => {
 
       // --------------------------------------------
-      // VALIDAR EDAD
+      // PERFIL
+      // --------------------------------------------
+
+      if (
+        cargandoPerfil
+      ) {
+
+        Alert.alert(
+          'Perfil en carga',
+          'Espere a que termine de cargarse el método de estimación.'
+        );
+
+        return;
+      }
+
+      // --------------------------------------------
+      // EDAD
       // --------------------------------------------
 
       const edad =
@@ -249,7 +398,7 @@ export default function EstimarPesoScreen() {
       }
 
       // --------------------------------------------
-      // VALIDAR SEXO
+      // SEXO
       // --------------------------------------------
 
       if (
@@ -265,7 +414,7 @@ export default function EstimarPesoScreen() {
       }
 
       // --------------------------------------------
-      // VALIDAR LONGITUD / ESTATURA
+      // LONGITUD / ESTATURA
       // --------------------------------------------
 
       const estatura =
@@ -288,12 +437,50 @@ export default function EstimarPesoScreen() {
         return;
       }
 
-      // --------------------------------------------
-      // CALCULAR CON REFERENCIA OMS
-      // --------------------------------------------
+      // ==================================================
+      // PERFIL HOSPITAL
+      // ==================================================
+
+      if (
+        perfilActivo.tipo ===
+        'hospital'
+      ) {
+
+        const resultado =
+          estimarPeso({
+
+            metodo:
+              'perfil-hospital',
+
+            edadAnios:
+              edad.anios,
+
+            edadMeses:
+              edad.meses,
+
+            estaturaCm:
+              estatura,
+
+            sexo,
+
+            perfil:
+              perfilActivo,
+          });
+
+        setResultadoEstimacion(
+          resultado
+        );
+
+        return;
+      }
+
+      // ==================================================
+      // OMS
+      // ==================================================
 
       const resultado =
         estimarPeso({
+
           metodo:
             'oms-referencia',
 
@@ -341,13 +528,20 @@ export default function EstimarPesoScreen() {
       const peso =
         resultadoEstimacion.pesoKg;
 
-      // --------------------------------------------
-      // CONFIRMACIÓN
-      // --------------------------------------------
+      const nombrePerfilResultado =
+        resultadoEstimacion.metodo ===
+          'perfil-hospital'
+          ? (
+              resultadoEstimacion
+                .referenciaHospital
+                ?.nombre ??
+              'Perfil hospital'
+            )
+          : 'OMS / WHO';
 
       Alert.alert(
         'Usar peso estimado',
-        `Se utilizarán ${peso} kg para realizar los cálculos clínicos de la aplicación.\n\nEste valor es una estimación de referencia y no corresponde a un peso medido.`,
+        `Se utilizarán ${peso} kg para realizar los cálculos clínicos de la aplicación.\n\nPerfil utilizado: ${nombrePerfilResultado}\n\nEste valor es una estimación de referencia y no corresponde a un peso medido.`,
         [
           {
             text:
@@ -366,19 +560,12 @@ export default function EstimarPesoScreen() {
 
                 try {
 
-                  // ----------------------------------
-                  // GUARDAR EN HISTORIAL
-                  // ----------------------------------
-
                   await guardarConsulta(
                     db,
                     peso,
-                    'estimado'
+                    'estimado',
+                    alergias
                   );
-
-                  // ----------------------------------
-                  // IR A REANIMACIÓN
-                  // ----------------------------------
 
                   router.push({
                     pathname:
@@ -390,6 +577,9 @@ export default function EstimarPesoScreen() {
 
                       origenPeso:
                         'estimado',
+
+                      alergias:
+                        alergiasSerializadas,
                     },
                   });
 
@@ -412,7 +602,19 @@ export default function EstimarPesoScreen() {
     };
 
   // ==================================================
-  // DESCRIPCIÓN DEL MÉTODO
+  // ABRIR CONFIGURACIÓN
+  // ==================================================
+
+  const abrirConfiguracion =
+    () => {
+
+      router.push(
+        '/configuracion-estimacion'
+      );
+    };
+
+  // ==================================================
+  // NOMBRE DEL MÉTODO
   // ==================================================
 
   const obtenerNombreMetodo =
@@ -420,7 +622,7 @@ export default function EstimarPesoScreen() {
 
       if (
         resultadoEstimacion
-          ?.metodoReferenciaOMS ===
+          ?.metodoReferencia ===
         'peso-longitud'
       ) {
 
@@ -431,7 +633,7 @@ export default function EstimarPesoScreen() {
 
       if (
         resultadoEstimacion
-          ?.metodoReferenciaOMS ===
+          ?.metodoReferencia ===
         'peso-estatura'
       ) {
 
@@ -442,7 +644,7 @@ export default function EstimarPesoScreen() {
 
       if (
         resultadoEstimacion
-          ?.metodoReferenciaOMS ===
+          ?.metodoReferencia ===
         'imc-edad'
       ) {
 
@@ -457,6 +659,22 @@ export default function EstimarPesoScreen() {
     };
 
   // ==================================================
+  // DATOS VISUALES DEL PERFIL
+  // ==================================================
+
+  const nombrePerfilActivo =
+    perfilActivo.tipo ===
+      'hospital'
+      ? perfilActivo.nombre
+      : 'OMS / WHO';
+
+  const versionPerfilActivo =
+    perfilActivo.tipo ===
+      'hospital'
+      ? perfilActivo.version
+      : 'OMS 2006 + OMS 2007';
+
+  // ==================================================
   // INTERFAZ
   // ==================================================
 
@@ -468,11 +686,8 @@ export default function EstimarPesoScreen() {
       contentContainerStyle={
         styles.contentContainer
       }
+      keyboardShouldPersistTaps="handled"
     >
-
-      {/* ======================================== */}
-      {/* TÍTULO */}
-      {/* ======================================== */}
 
       <Text
         style={
@@ -491,6 +706,108 @@ export default function EstimarPesoScreen() {
         cuando no se conozca el peso
         medido del paciente.
       </Text>
+
+      {/* ======================================== */}
+      {/* PERFIL ACTIVO */}
+      {/* ======================================== */}
+
+      <View
+        style={
+          styles.perfilContainer
+        }
+      >
+
+        <View
+          style={
+            styles.perfilEncabezado
+          }
+        >
+
+          <View
+            style={
+              styles.perfilInformacion
+            }
+          >
+
+            <Text
+              style={
+                styles.perfilEtiqueta
+              }
+            >
+              MÉTODO DE ESTIMACIÓN ACTUAL
+            </Text>
+
+            <Text
+              style={
+                styles.perfilNombre
+              }
+            >
+              {
+                cargandoPerfil
+                  ? 'Cargando...'
+                  : nombrePerfilActivo
+              }
+            </Text>
+
+            <Text
+              style={
+                styles.perfilVersion
+              }
+            >
+              {
+                cargandoPerfil
+                  ? 'Verificando perfil activo'
+                  : versionPerfilActivo
+              }
+            </Text>
+
+            {!cargandoPerfil &&
+              perfilActivo.tipo ===
+                'hospital' && (
+
+              <Text
+                style={
+                  styles.perfilFuente
+                }
+              >
+                Fuente: {
+                  perfilActivo.fuente
+                }
+              </Text>
+            )}
+
+          </View>
+
+          <Text
+            style={
+              styles.perfilEstado
+            }
+          >
+            ACTIVO
+          </Text>
+
+        </View>
+
+        <Pressable
+          style={
+            styles.configurarBoton
+          }
+          onPress={
+            abrirConfiguracion
+          }
+        >
+
+          <Text
+            style={
+              styles.configurarBotonTexto
+            }
+          >
+            CONFIGURAR MÉTODO DE ESTIMACIÓN
+          </Text>
+
+        </Pressable>
+
+      </View>
 
       {/* ======================================== */}
       {/* ADVERTENCIA */}
@@ -516,9 +833,10 @@ export default function EstimarPesoScreen() {
           }
         >
           El resultado se obtiene a
-          partir de referencias OMS y no
-          corresponde a un peso medido
-          directamente al paciente.
+          partir del perfil de referencia
+          seleccionado y no corresponde a
+          un peso medido directamente al
+          paciente.
         </Text>
 
         <Text
@@ -536,11 +854,75 @@ export default function EstimarPesoScreen() {
             styles.advertenciaTexto
           }
         >
+          {
+            perfilActivo.tipo ===
+              'hospital'
+              ? 'El perfil activo corresponde a referencias institucionales importadas. Solo se utilizarán coincidencias exactas disponibles en sus tablas.'
+              : 'El perfil activo corresponde a las referencias OMS.'
+          }
+        </Text>
+
+        <Text
+          style={
+            styles.advertenciaTexto
+          }
+        >
           Disponible desde 0 años hasta
           17 años y 11 meses.
         </Text>
 
       </View>
+
+      {/* ======================================== */}
+      {/* ALERGIAS */}
+      {/* ======================================== */}
+
+      {alergias.length > 0 && (
+
+        <View
+          style={
+            styles.alergiasContainer
+          }
+        >
+
+          <Text
+            style={
+              styles.alergiasTitulo
+            }
+          >
+            ⚠ Alergias declaradas
+          </Text>
+
+          <Text
+            style={
+              styles.alergiasDescripcion
+            }
+          >
+            Estas alergias se conservarán
+            al utilizar el peso estimado:
+          </Text>
+
+          {alergias.map(
+            (
+              alergia,
+              indice
+            ) => (
+
+              <Text
+                key={
+                  `${alergia}-${indice}`
+                }
+                style={
+                  styles.alergiaNombre
+                }
+              >
+                • {alergia}
+              </Text>
+            )
+          )}
+
+        </View>
+      )}
 
       {/* ======================================== */}
       {/* FORMULARIO */}
@@ -551,10 +933,6 @@ export default function EstimarPesoScreen() {
           styles.formulario
         }
       >
-
-        {/* -------------------------------------- */}
-        {/* EDAD */}
-        {/* -------------------------------------- */}
 
         <Text
           style={
@@ -655,9 +1033,7 @@ export default function EstimarPesoScreen() {
 
         </View>
 
-        {/* -------------------------------------- */}
         {/* SEXO */}
-        {/* -------------------------------------- */}
 
         <Text
           style={[
@@ -740,9 +1116,7 @@ export default function EstimarPesoScreen() {
 
         </View>
 
-        {/* -------------------------------------- */}
         {/* LONGITUD / ESTATURA */}
-        {/* -------------------------------------- */}
 
         <Text
           style={[
@@ -782,13 +1156,15 @@ export default function EstimarPesoScreen() {
           Ingresa el valor en centímetros.
         </Text>
 
-        {/* -------------------------------------- */}
-        {/* CALCULAR */}
-        {/* -------------------------------------- */}
-
         <Pressable
-          style={
-            styles.calcularBoton
+          style={[
+            styles.calcularBoton,
+
+            cargandoPerfil &&
+              styles.botonDeshabilitado,
+          ]}
+          disabled={
+            cargandoPerfil
           }
           onPress={
             calcularPeso
@@ -800,7 +1176,11 @@ export default function EstimarPesoScreen() {
               styles.calcularBotonTexto
             }
           >
-            CALCULAR PESO DE REFERENCIA
+            {
+              cargandoPerfil
+                ? 'CARGANDO PERFIL...'
+                : 'CALCULAR PESO DE REFERENCIA'
+            }
           </Text>
 
         </Pressable>
@@ -827,10 +1207,6 @@ export default function EstimarPesoScreen() {
           >
             Resultado
           </Text>
-
-          {/* ------------------------------------ */}
-          {/* RESULTADO CALCULADO */}
-          {/* ------------------------------------ */}
 
           {resultadoEstimacion.estado ===
             'calculado' &&
@@ -868,9 +1244,7 @@ export default function EstimarPesoScreen() {
                 }
               </Text>
 
-              {/* -------------------------------- */}
-              {/* INFORMACIÓN OMS */}
-              {/* -------------------------------- */}
+              {/* TRAZABILIDAD */}
 
               <View
                 style={
@@ -884,6 +1258,25 @@ export default function EstimarPesoScreen() {
                   }
                 >
                   Información de la referencia
+                </Text>
+
+                <Text
+                  style={
+                    styles.trazabilidadTexto
+                  }
+                >
+                  Perfil:{' '}
+                  {
+                    resultadoEstimacion.metodo ===
+                      'perfil-hospital'
+                      ? (
+                          resultadoEstimacion
+                            .referenciaHospital
+                            ?.nombre ??
+                          'Perfil hospital'
+                        )
+                      : 'OMS / WHO'
+                  }
                 </Text>
 
                 <Text
@@ -944,11 +1337,54 @@ export default function EstimarPesoScreen() {
                   </>
                 )}
 
-              </View>
+                {resultadoEstimacion
+                  .referenciaHospital && (
 
-              {/* -------------------------------- */}
-              {/* ADVERTENCIA: PESO ESTIMADO */}
-              {/* -------------------------------- */}
+                  <>
+
+                    <Text
+                      style={
+                        styles.trazabilidadTexto
+                      }
+                    >
+                      Fuente:{' '}
+                      {
+                        resultadoEstimacion
+                          .referenciaHospital
+                          .fuente
+                      }
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.trazabilidadTexto
+                      }
+                    >
+                      Versión:{' '}
+                      {
+                        resultadoEstimacion
+                          .referenciaHospital
+                          .version
+                      }
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.trazabilidadTexto
+                      }
+                    >
+                      Importado:{' '}
+                      {
+                        resultadoEstimacion
+                          .referenciaHospital
+                          .fechaImportacion
+                      }
+                    </Text>
+
+                  </>
+                )}
+
+              </View>
 
               <View
                 style={
@@ -968,10 +1404,6 @@ export default function EstimarPesoScreen() {
                 </Text>
 
               </View>
-
-              {/* -------------------------------- */}
-              {/* ADVERTENCIA: PESO > 30 KG */}
-              {/* -------------------------------- */}
 
               {pesoEstimadoSobre30 && (
 
@@ -1007,10 +1439,6 @@ export default function EstimarPesoScreen() {
                 </View>
               )}
 
-              {/* -------------------------------- */}
-              {/* USAR PESO */}
-              {/* -------------------------------- */}
-
               <Pressable
                 style={
                   styles.usarBoton
@@ -1034,10 +1462,6 @@ export default function EstimarPesoScreen() {
 
           ) : (
 
-            // ------------------------------------
-            // NO SE PUDO CALCULAR
-            // ------------------------------------
-
             <>
 
               <Text
@@ -1059,8 +1483,10 @@ export default function EstimarPesoScreen() {
                 }
               </Text>
 
-              {resultadoEstimacion
-                .referenciaOMS && (
+              {(resultadoEstimacion
+                .referenciaOMS ||
+                resultadoEstimacion
+                  .referenciaHospital) && (
 
                 <View
                   style={
@@ -1076,17 +1502,54 @@ export default function EstimarPesoScreen() {
                     Referencia utilizada
                   </Text>
 
-                  <Text
-                    style={
-                      styles.trazabilidadTexto
-                    }
-                  >
-                    {
-                      resultadoEstimacion
-                        .referenciaOMS
-                        .version
-                    }
-                  </Text>
+                  {resultadoEstimacion
+                    .referenciaOMS && (
+
+                    <Text
+                      style={
+                        styles.trazabilidadTexto
+                      }
+                    >
+                      OMS / WHO — {
+                        resultadoEstimacion
+                          .referenciaOMS
+                          .version
+                      }
+                    </Text>
+                  )}
+
+                  {resultadoEstimacion
+                    .referenciaHospital && (
+
+                    <>
+
+                      <Text
+                        style={
+                          styles.trazabilidadTexto
+                        }
+                      >
+                        {
+                          resultadoEstimacion
+                            .referenciaHospital
+                            .nombre
+                        }
+                      </Text>
+
+                      <Text
+                        style={
+                          styles.trazabilidadTexto
+                        }
+                      >
+                        Versión:{' '}
+                        {
+                          resultadoEstimacion
+                            .referenciaHospital
+                            .version
+                        }
+                      </Text>
+
+                    </>
+                  )}
 
                 </View>
               )}
@@ -1155,9 +1618,83 @@ const styles =
       marginBottom: 18,
     },
 
-    // ------------------------------------------------
-    // ADVERTENCIA SUPERIOR
-    // ------------------------------------------------
+    perfilContainer: {
+      backgroundColor:
+        '#E8F1FB',
+      borderWidth: 1,
+      borderColor:
+        '#B8D4F0',
+      borderRadius: 12,
+      padding: 16,
+      marginBottom: 18,
+    },
+
+    perfilEncabezado: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent:
+        'space-between',
+    },
+
+    perfilInformacion: {
+      flex: 1,
+      paddingRight: 12,
+    },
+
+    perfilEtiqueta: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#1565C0',
+    },
+
+    perfilNombre: {
+      fontSize: 19,
+      fontWeight: '700',
+      marginTop: 4,
+    },
+
+    perfilVersion: {
+      fontSize: 13,
+      color: '#555555',
+      marginTop: 2,
+    },
+
+    perfilFuente: {
+      fontSize: 12,
+      color: '#666666',
+      marginTop: 4,
+    },
+
+    perfilEstado: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#2E7D32',
+      backgroundColor:
+        '#E8F5E9',
+      paddingHorizontal: 8,
+      paddingVertical: 5,
+      borderRadius: 6,
+    },
+
+    configurarBoton: {
+      backgroundColor:
+        '#FFFFFF',
+      borderWidth: 1,
+      borderColor:
+        '#1565C0',
+      borderRadius: 9,
+      paddingVertical: 12,
+      paddingHorizontal: 10,
+      alignItems: 'center',
+      marginTop: 14,
+    },
+
+    configurarBotonTexto: {
+      color: '#1565C0',
+      fontSize: 13,
+      fontWeight: '700',
+      textAlign: 'center',
+    },
 
     advertencia: {
       backgroundColor:
@@ -1184,9 +1721,37 @@ const styles =
       marginTop: 4,
     },
 
-    // ------------------------------------------------
-    // FORMULARIO
-    // ------------------------------------------------
+    alergiasContainer: {
+      backgroundColor:
+        '#FDECEC',
+      borderWidth: 1,
+      borderColor:
+        '#F5B7B1',
+      borderRadius: 12,
+      padding: 16,
+      marginBottom: 20,
+    },
+
+    alergiasTitulo: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: '#842029',
+    },
+
+    alergiasDescripcion: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: '#842029',
+      marginTop: 5,
+      marginBottom: 7,
+    },
+
+    alergiaNombre: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: '#842029',
+      marginTop: 3,
+    },
 
     formulario: {
       backgroundColor:
@@ -1239,10 +1804,6 @@ const styles =
       lineHeight: 15,
     },
 
-    // ------------------------------------------------
-    // SEXO
-    // ------------------------------------------------
-
     sexoBoton: {
       flex: 1,
       borderWidth: 1,
@@ -1272,10 +1833,6 @@ const styles =
       color: '#0D47A1',
     },
 
-    // ------------------------------------------------
-    // CALCULAR
-    // ------------------------------------------------
-
     calcularBoton: {
       backgroundColor:
         '#1976D2',
@@ -1286,16 +1843,16 @@ const styles =
       marginTop: 24,
     },
 
+    botonDeshabilitado: {
+      opacity: 0.6,
+    },
+
     calcularBotonTexto: {
       color: '#FFFFFF',
       fontSize: 14,
       fontWeight: '700',
       textAlign: 'center',
     },
-
-    // ------------------------------------------------
-    // RESULTADO
-    // ------------------------------------------------
 
     resultado: {
       backgroundColor:
@@ -1337,10 +1894,6 @@ const styles =
       color: '#555555',
     },
 
-    // ------------------------------------------------
-    // TRAZABILIDAD
-    // ------------------------------------------------
-
     trazabilidad: {
       marginTop: 16,
       paddingTop: 14,
@@ -1362,10 +1915,6 @@ const styles =
       lineHeight: 18,
     },
 
-    // ------------------------------------------------
-    // ADVERTENCIA PESO ESTIMADO
-    // ------------------------------------------------
-
     advertenciaResultado: {
       backgroundColor:
         '#FFF3CD',
@@ -1380,10 +1929,6 @@ const styles =
       lineHeight: 18,
       fontWeight: '600',
     },
-
-    // ------------------------------------------------
-    // ADVERTENCIA PESO > 30 KG
-    // ------------------------------------------------
 
     advertenciaPesoAlto: {
       backgroundColor:
@@ -1409,10 +1954,6 @@ const styles =
       lineHeight: 18,
     },
 
-    // ------------------------------------------------
-    // USAR PESO
-    // ------------------------------------------------
-
     usarBoton: {
       backgroundColor:
         '#2E7D32',
@@ -1427,10 +1968,6 @@ const styles =
       fontSize: 15,
       fontWeight: '700',
     },
-
-    // ------------------------------------------------
-    // VOLVER
-    // ------------------------------------------------
 
     volverBoton: {
       paddingVertical: 18,

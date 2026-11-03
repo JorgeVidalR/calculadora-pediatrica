@@ -21,6 +21,11 @@ import {
   calcularMedicamentos,
 } from '../domain/medications/medicationRules';
 
+import {
+  deserializarAlergias,
+  medicamentoTieneAlergia,
+} from '@/domain/patient/allergies';
+
 import PesoPacienteBanner
   from '@/components/PesoPacienteBanner';
 
@@ -41,37 +46,47 @@ import type {
 
 export default function MedicamentosScreen() {
 
-  // ------------------------------------------------
+  // ==================================================
   // PARÁMETROS
-  // ------------------------------------------------
+  // ==================================================
 
   const parametros =
     useLocalSearchParams<{
       peso?: string | string[];
       origenPeso?: OrigenPeso;
+      alergias?: string | string[];
     }>();
 
-  // ------------------------------------------------
-  // VALIDAR PESO
-  // ------------------------------------------------
+  // ==================================================
+  // PESO
+  // ==================================================
 
   const peso =
     obtenerPesoDesdeParametro(
       parametros.peso
     );
 
-  // ------------------------------------------------
+  // ==================================================
   // ORIGEN DEL PESO
-  // ------------------------------------------------
+  // ==================================================
 
   const origenPeso:
     OrigenPeso =
       parametros.origenPeso ??
       'medido';
 
-  // ------------------------------------------------
+  // ==================================================
+  // ALERGIAS
+  // ==================================================
+
+  const alergias =
+    deserializarAlergias(
+      parametros.alergias
+    );
+
+  // ==================================================
   // BUSCADOR
-  // ------------------------------------------------
+  // ==================================================
 
   const [
     busqueda,
@@ -103,9 +118,9 @@ export default function MedicamentosScreen() {
       peso
     );
 
-  // ------------------------------------------------
+  // ==================================================
   // FILTRAR MEDICAMENTOS
-  // ------------------------------------------------
+  // ==================================================
 
   const medicamentosFiltrados =
     medicamentos.filter(
@@ -163,6 +178,71 @@ export default function MedicamentosScreen() {
         />
 
         {/* ======================================== */}
+        {/* ALERGIAS DECLARADAS */}
+        {/* ======================================== */}
+
+        {alergias.length > 0 && (
+
+          <View
+            style={
+              styles.alergiasContainer
+            }
+          >
+
+            <Text
+              style={
+                styles.alergiasTitulo
+              }
+            >
+              ⚠ Alergias declaradas
+            </Text>
+
+            <Text
+              style={
+                styles.alergiasDescripcion
+              }
+            >
+              La aplicación marcará los
+              medicamentos cuyo nombre
+              coincida directamente con
+              una alergia registrada.
+            </Text>
+
+            {alergias.map(
+              (
+                alergia,
+                indice
+              ) => (
+
+                <Text
+                  key={
+                    `${alergia}-${indice}`
+                  }
+                  style={
+                    styles.alergiaNombre
+                  }
+                >
+                  • {alergia}
+                </Text>
+              )
+            )}
+
+            <Text
+              style={
+                styles.alergiasNota
+              }
+            >
+              Las dosis permanecen
+              visibles. La aplicación no
+              infiere alergias cruzadas
+              ni recomienda medicamentos
+              alternativos.
+            </Text>
+
+          </View>
+        )}
+
+        {/* ======================================== */}
         {/* BUSCADOR */}
         {/* ======================================== */}
 
@@ -186,162 +266,221 @@ export default function MedicamentosScreen() {
         {medicamentosFiltrados.map(
           (
             medicamento
-          ) => (
+          ) => {
 
-            <View
-              key={
-                medicamento.nombre
-              }
-              style={
-                styles.tarjeta
-              }
-            >
+            // --------------------------------------
+            // COMPROBAR ALERGIA
+            // --------------------------------------
 
-              {/* ---------------------------------- */}
-              {/* NOMBRE */}
-              {/* ---------------------------------- */}
+            const tieneAlergia =
+              medicamentoTieneAlergia(
+                medicamento.nombre,
+                alergias
+              );
 
-              <Text
-                style={
-                  styles.nombre
-                }
-              >
-                {
+            return (
+
+              <View
+                key={
                   medicamento.nombre
                 }
-              </Text>
+                style={[
+                  styles.tarjeta,
 
-              {/* ---------------------------------- */}
-              {/* DOSIS TOTAL */}
-              {/* ---------------------------------- */}
-
-              <Text
-                style={
-                  styles.dosisPrincipal
-                }
+                  tieneAlergia &&
+                    styles.tarjetaConAlergia,
+                ]}
               >
-                {
-                  medicamento.dosisTotal.toFixed(
-                    3
-                  )
-                }{' '}
-                {
-                  medicamento.unidad
-                }
-              </Text>
 
-              {/* ---------------------------------- */}
-              {/* DOSIS POR KG */}
-              {/* ---------------------------------- */}
+                {/* -------------------------------- */}
+                {/* NOMBRE */}
+                {/* -------------------------------- */}
 
-              <Text
-                style={
-                  styles.detalle
-                }
-              >
-                Dosis:{' '}
-                {
-                  medicamento.dosisPorKg
-                }{' '}
-                {
-                  medicamento.unidad
-                }
-                /kg
-              </Text>
+                <Text
+                  style={
+                    styles.nombre
+                  }
+                >
+                  {
+                    medicamento.nombre
+                  }
+                </Text>
 
-              {/* ---------------------------------- */}
-              {/* PREPARACIÓN */}
-              {/* ---------------------------------- */}
+                {/* ================================= */}
+                {/* ALERTA DE ALERGIA */}
+                {/* ================================= */}
 
-              <Text
-                style={
-                  styles.detalle
-                }
-              >
-                Preparación:{' '}
-                {
-                  medicamento.preparacion
-                }
-              </Text>
+                {tieneAlergia && (
 
-              {/* ---------------------------------- */}
-              {/* CONCENTRACIÓN */}
-              {/* ---------------------------------- */}
-
-              <Text
-                style={
-                  styles.detalle
-                }
-              >
-                Concentración registrada:{' '}
-                {
-                  medicamento.concentracion
-                }{' '}
-                {
-                  medicamento.unidad
-                }
-                /ml
-              </Text>
-
-              {/* ---------------------------------- */}
-              {/* VOLUMEN */}
-              {/* ---------------------------------- */}
-
-              <Text
-                style={
-                  styles.volumen
-                }
-              >
-                Volumen:{' '}
-                {
-                  medicamento.volumenMl.toFixed(
-                    2
-                  )
-                }{' '}
-                ml
-              </Text>
-
-              {/* ---------------------------------- */}
-              {/* ADVERTENCIA CLÍNICA */}
-              {/* ---------------------------------- */}
-
-              {
-                medicamento
-                  .requiereConfirmacionUnidad &&
-                (
-                  <Text
+                  <View
                     style={
-                      styles.advertenciaClinica
+                      styles.alertaAlergia
                     }
                   >
-                    ⚠️ Unidad reproducida
-                    exactamente desde la
-                    Hoja de PARO.
-                  </Text>
-                )
-              }
 
-              {/* ---------------------------------- */}
-              {/* OBSERVACIÓN */}
-              {/* ---------------------------------- */}
+                    <Text
+                      style={
+                        styles.alertaAlergiaTitulo
+                      }
+                    >
+                      ⚠ ALERGIA REGISTRADA
+                    </Text>
 
-              {
-                medicamento.observacion &&
-                (
-                  <Text
-                    style={
-                      styles.observacion
-                    }
-                  >
-                    {
-                      medicamento.observacion
-                    }
-                  </Text>
-                )
-              }
+                    <Text
+                      style={
+                        styles.alertaAlergiaTexto
+                      }
+                    >
+                      El paciente tiene
+                      registrada una
+                      alergia declarada a
+                      este medicamento.
+                    </Text>
 
-            </View>
-          )
+                    <Text
+                      style={
+                        styles.alertaAlergiaDetalle
+                      }
+                    >
+                      Verificar antes de
+                      su administración.
+                    </Text>
+
+                  </View>
+                )}
+
+                {/* -------------------------------- */}
+                {/* DOSIS TOTAL */}
+                {/* -------------------------------- */}
+
+                <Text
+                  style={
+                    styles.dosisPrincipal
+                  }
+                >
+                  {
+                    medicamento.dosisTotal.toFixed(
+                      3
+                    )
+                  }{' '}
+                  {
+                    medicamento.unidad
+                  }
+                </Text>
+
+                {/* -------------------------------- */}
+                {/* DOSIS POR KG */}
+                {/* -------------------------------- */}
+
+                <Text
+                  style={
+                    styles.detalle
+                  }
+                >
+                  Dosis:{' '}
+                  {
+                    medicamento.dosisPorKg
+                  }{' '}
+                  {
+                    medicamento.unidad
+                  }
+                  /kg
+                </Text>
+
+                {/* -------------------------------- */}
+                {/* PREPARACIÓN */}
+                {/* -------------------------------- */}
+
+                <Text
+                  style={
+                    styles.detalle
+                  }
+                >
+                  Preparación:{' '}
+                  {
+                    medicamento.preparacion
+                  }
+                </Text>
+
+                {/* -------------------------------- */}
+                {/* CONCENTRACIÓN */}
+                {/* -------------------------------- */}
+
+                <Text
+                  style={
+                    styles.detalle
+                  }
+                >
+                  Concentración registrada:{' '}
+                  {
+                    medicamento.concentracion
+                  }{' '}
+                  {
+                    medicamento.unidad
+                  }
+                  /ml
+                </Text>
+
+                {/* -------------------------------- */}
+                {/* VOLUMEN */}
+                {/* -------------------------------- */}
+
+                <Text
+                  style={
+                    styles.volumen
+                  }
+                >
+                  Volumen:{' '}
+                  {
+                    medicamento.volumenMl.toFixed(
+                      2
+                    )
+                  }{' '}
+                  ml
+                </Text>
+
+                {/* -------------------------------- */}
+                {/* ADVERTENCIA CLÍNICA */}
+                {/* -------------------------------- */}
+
+                {
+                  medicamento
+                    .requiereConfirmacionUnidad &&
+                  (
+                    <Text
+                      style={
+                        styles.advertenciaClinica
+                      }
+                    >
+                      ⚠️ Unidad reproducida
+                      exactamente desde la
+                      Hoja de PARO.
+                    </Text>
+                  )
+                }
+
+                {/* -------------------------------- */}
+                {/* OBSERVACIÓN */}
+                {/* -------------------------------- */}
+
+                {
+                  medicamento.observacion &&
+                  (
+                    <Text
+                      style={
+                        styles.observacion
+                      }
+                    >
+                      {
+                        medicamento.observacion
+                      }
+                    </Text>
+                  )
+                }
+
+              </View>
+            );
+          }
         )}
 
         {/* ======================================== */}
@@ -359,6 +498,7 @@ export default function MedicamentosScreen() {
                 styles.sinResultados
               }
             >
+
               <Text
                 style={
                   styles.sinResultadosTexto
@@ -368,6 +508,7 @@ export default function MedicamentosScreen() {
                 medicamentos con ese
                 nombre.
               </Text>
+
             </View>
           )
         }
@@ -408,6 +549,10 @@ export default function MedicamentosScreen() {
 const styles =
   StyleSheet.create({
 
+    // ==================================================
+    // PANTALLA
+    // ==================================================
+
     container: {
       flex: 1,
       backgroundColor:
@@ -417,11 +562,12 @@ const styles =
     contenido: {
       padding: 24,
       paddingTop: 60,
+      paddingBottom: 40,
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // TÍTULO
-    // ------------------------------------------------
+    // ==================================================
 
     titulo: {
       fontSize: 28,
@@ -429,9 +575,52 @@ const styles =
       marginBottom: 24,
     },
 
-    // ------------------------------------------------
+    // ==================================================
+    // ALERGIAS
+    // ==================================================
+
+    alergiasContainer: {
+      backgroundColor:
+        '#FDECEC',
+      borderWidth: 1,
+      borderColor:
+        '#F5B7B1',
+      borderRadius: 12,
+      padding: 16,
+      marginBottom: 20,
+    },
+
+    alergiasTitulo: {
+      fontSize: 17,
+      fontWeight: '700',
+      color: '#842029',
+    },
+
+    alergiasDescripcion: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: '#842029',
+      marginTop: 5,
+      marginBottom: 7,
+    },
+
+    alergiaNombre: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: '#842029',
+      marginTop: 3,
+    },
+
+    alergiasNota: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: '#842029',
+      marginTop: 10,
+    },
+
+    // ==================================================
     // BUSCADOR
-    // ------------------------------------------------
+    // ==================================================
 
     buscador: {
       backgroundColor:
@@ -446,9 +635,9 @@ const styles =
       marginBottom: 20,
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // TARJETA
-    // ------------------------------------------------
+    // ==================================================
 
     tarjeta: {
       backgroundColor:
@@ -456,6 +645,12 @@ const styles =
       borderRadius: 12,
       padding: 18,
       marginBottom: 14,
+    },
+
+    tarjetaConAlergia: {
+      borderWidth: 2,
+      borderColor:
+        '#B00020',
     },
 
     nombre: {
@@ -481,9 +676,46 @@ const styles =
       marginTop: 8,
     },
 
-    // ------------------------------------------------
+    // ==================================================
+    // ALERTA DE ALERGIA
+    // ==================================================
+
+    alertaAlergia: {
+      backgroundColor:
+        '#FDECEC',
+      borderWidth: 1,
+      borderColor:
+        '#F5B7B1',
+      borderRadius: 10,
+      padding: 12,
+      marginTop: 10,
+      marginBottom: 6,
+    },
+
+    alertaAlergiaTitulo: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: '#842029',
+    },
+
+    alertaAlergiaTexto: {
+      fontSize: 13,
+      lineHeight: 18,
+      color: '#842029',
+      marginTop: 4,
+    },
+
+    alertaAlergiaDetalle: {
+      fontSize: 12,
+      lineHeight: 17,
+      fontWeight: '700',
+      color: '#842029',
+      marginTop: 5,
+    },
+
+    // ==================================================
     // ADVERTENCIA CLÍNICA
-    // ------------------------------------------------
+    // ==================================================
 
     advertenciaClinica: {
       fontSize: 13,
@@ -492,9 +724,9 @@ const styles =
       color: '#8A6500',
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // OBSERVACIÓN
-    // ------------------------------------------------
+    // ==================================================
 
     observacion: {
       fontSize: 13,
@@ -502,9 +734,9 @@ const styles =
       marginTop: 10,
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // SIN RESULTADOS
-    // ------------------------------------------------
+    // ==================================================
 
     sinResultados: {
       backgroundColor:
@@ -519,9 +751,9 @@ const styles =
       color: '#666666',
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // VOLVER
-    // ------------------------------------------------
+    // ==================================================
 
     botonVolver: {
       borderWidth: 1,
