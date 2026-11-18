@@ -42,6 +42,9 @@ import type {
   ConsultaReciente,
 } from '../data/history/historyRepository';
 
+import AlergiaAutocomplete
+  from '@/components/AlergiaAutocomplete';
+
 // ==================================================
 // PANTALLA INICIAL
 // ==================================================
@@ -61,12 +64,6 @@ export default function InicioScreen() {
   // ==================================================
   // ALERGIAS
   // ==================================================
-
-  const [
-    alergiaInput,
-    setAlergiaInput,
-  ] =
-    useState('');
 
   const [
     alergias,
@@ -147,60 +144,29 @@ export default function InicioScreen() {
   // ==================================================
 
   const agregarAlergia =
-    () => {
+    (
+      nuevaAlergia:
+        string
+    ) => {
 
-      const nuevaAlergia =
-        alergiaInput.trim();
-
-      // ----------------------------------------------
-      // TEXTO VACÍO
-      // ----------------------------------------------
-
-      if (
-        nuevaAlergia === ''
-      ) {
-
-        Alert.alert(
-          'Alergia vacía',
-          'Ingrese el nombre de una alergia o medicamento.'
-        );
-
-        return;
-      }
-
-      // ----------------------------------------------
-      // LIMPIAR Y ELIMINAR DUPLICADOS
-      // ----------------------------------------------
-
-      const nuevaLista =
-        limpiarAlergias([
-          ...alergias,
-          nuevaAlergia,
-        ]);
-
-      // Si la lista no aumentó,
-      // significa que ya estaba registrada.
+      const alergiaLimpia =
+        nuevaAlergia.trim();
 
       if (
-        nuevaLista.length ===
-        alergias.length
+        alergiaLimpia === ''
       ) {
-
-        Alert.alert(
-          'Alergia ya registrada',
-          'Esta alergia ya se encuentra en la lista.'
-        );
-
-        setAlergiaInput('');
-
         return;
       }
 
       setAlergias(
-        nuevaLista
+        (
+          actuales
+        ) =>
+          limpiarAlergias([
+            ...actuales,
+            alergiaLimpia,
+          ])
       );
-
-      setAlergiaInput('');
     };
 
   // ==================================================
@@ -315,12 +281,9 @@ export default function InicioScreen() {
           origenPeso:
             consulta.origenPeso,
 
-          // Por ahora el historial NO guarda alergias.
-          // Evitamos aplicar las alergias actuales
-          // a una consulta histórica.
           alergias:
             serializarAlergias(
-            consulta.alergias
+              consulta.alergias
             ),
         },
       });
@@ -499,62 +462,96 @@ export default function InicioScreen() {
         {/* TÍTULO */}
         {/* ======================================== */}
 
-        <Text
+        <View
           style={
-            styles.titulo
+            styles.headerClinico
           }
         >
-          Calculadora Pediátrica
-        </Text>
+          <Text
+            style={
+              styles.contextoTitulo
+            }
+          >
+            SOPORTE CLÍNICO PEDIÁTRICO
+          </Text>
 
-        <Text
-          style={
-            styles.subtitulo
-          }
-        >
-          Ingrese los datos del paciente
-        </Text>
+          <Text
+            style={
+              styles.titulo
+            }
+          >
+            Calculadora Pediátrica
+          </Text>
+
+          <Text
+            style={
+              styles.subtitulo
+            }
+          >
+            Ingresa los datos iniciales del paciente para comenzar.
+          </Text>
+        </View>
 
         {/* ======================================== */}
         {/* PESO */}
         {/* ======================================== */}
 
-        <Text
-          style={
-            styles.seccionTitulo
-          }
-        >
-          Peso del paciente
-        </Text>
-
         <View
           style={
-            styles.filaPeso
+            styles.pesoContainer
           }
         >
-
-          <TextInput
+          <Text
             style={
-              styles.input
+              styles.seccionTitulo
             }
-            value={
-              peso
-            }
-            onChangeText={
-              setPeso
-            }
-            placeholder="Ej: 12.5"
-            keyboardType="decimal-pad"
-          />
+          >
+            Peso del paciente
+          </Text>
 
           <Text
             style={
-              styles.unidad
+              styles.seccionDescripcion
             }
           >
-            kg
+            Ingresa el peso medido. Si no está disponible, puedes estimarlo.
           </Text>
 
+          <View
+            style={
+              styles.filaPeso
+            }
+          >
+
+            <TextInput
+              style={
+                styles.input
+              }
+              value={
+                peso
+              }
+              onChangeText={
+                setPeso
+              }
+              placeholder="Ej: 12.5"
+              keyboardType="decimal-pad"
+            />
+
+            <View
+              style={
+                styles.unidadContainer
+              }
+            >
+              <Text
+                style={
+                  styles.unidad
+                }
+              >
+                kg
+              </Text>
+            </View>
+
+          </View>
         </View>
 
         {/* ======================================== */}
@@ -567,159 +564,108 @@ export default function InicioScreen() {
           }
         >
 
-          <Text
-            style={
-              styles.alergiasTitulo
+          {/* ====================================== */}
+          {/* AUTOCOMPLETADO */}
+          {/* ====================================== */}
+
+          <AlergiaAutocomplete
+            alergias={
+              alergias
             }
-          >
-            Alergias conocidas
-          </Text>
-
-          <Text
-            style={
-              styles.alergiasDescripcion
+            onAgregarAlergia={
+              agregarAlergia
             }
-          >
-            Opcional. Registre alergias
-            conocidas del paciente para
-            mostrar advertencias durante
-            esta consulta.
-          </Text>
-
-          {/* -------------------------------------- */}
-          {/* INGRESO DE ALERGIA */}
-          {/* -------------------------------------- */}
-
-          <View
-            style={
-              styles.filaAlergia
-            }
-          >
-
-            <TextInput
-              style={
-                styles.inputAlergia
-              }
-              value={
-                alergiaInput
-              }
-              onChangeText={
-                setAlergiaInput
-              }
-              placeholder="Ej: Fentanilo"
-              autoCapitalize="words"
-              returnKeyType="done"
-              onSubmitEditing={
-                agregarAlergia
-              }
-            />
-
-            <Pressable
-              style={
-                styles.botonAgregarAlergia
-              }
-              onPress={
-                agregarAlergia
-              }
-            >
-
-              <Text
-                style={
-                  styles.textoBotonAgregarAlergia
-                }
-              >
-                AGREGAR
-              </Text>
-
-            </Pressable>
-
-          </View>
+          />
 
           {/* -------------------------------------- */}
           {/* SIN ALERGIAS */}
           {/* -------------------------------------- */}
 
-          {alergias.length ===
-            0 && (
-
-            <Text
-              style={
-                styles.sinAlergias
-              }
-            >
-              No hay alergias
-              registradas para esta
-              consulta.
-            </Text>
-          )}
+          {
+            alergias.length ===
+              0 &&
+            (
+              <Text
+                style={
+                  styles.sinAlergias
+                }
+              >
+                No hay alergias
+                registradas para esta
+                consulta.
+              </Text>
+            )
+          }
 
           {/* -------------------------------------- */}
           {/* LISTA DE ALERGIAS */}
           {/* -------------------------------------- */}
 
-          {alergias.map(
-            (
-              alergia,
-              indice
-            ) => (
-
-              <View
-                key={
-                  `${alergia}-${indice}`
-                }
-                style={
-                  styles.alergiaItem
-                }
-              >
+          {
+            alergias.map(
+              (
+                alergia,
+                indice
+              ) => (
 
                 <View
+                  key={
+                    `${alergia}-${indice}`
+                  }
                   style={
-                    styles.alergiaInformacion
+                    styles.alergiaItem
                   }
                 >
 
-                  <Text
+                  <View
                     style={
-                      styles.alergiaIcono
+                      styles.alergiaInformacion
                     }
                   >
-                    ⚠
-                  </Text>
 
-                  <Text
+                    <Text
+                      style={
+                        styles.alergiaIcono
+                      }
+                    >
+                      ⚠
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.alergiaNombre
+                      }
+                    >
+                      {alergia}
+                    </Text>
+
+                  </View>
+
+                  <Pressable
                     style={
-                      styles.alergiaNombre
+                      styles.botonEliminarAlergia
+                    }
+                    onPress={() =>
+                      eliminarAlergia(
+                        indice
+                      )
                     }
                   >
-                    {alergia}
-                  </Text>
+
+                    <Text
+                      style={
+                        styles.textoEliminarAlergia
+                      }
+                    >
+                      ELIMINAR
+                    </Text>
+
+                  </Pressable>
 
                 </View>
-
-                <Pressable
-                  style={
-                    styles.botonEliminarAlergia
-                  }
-                  onPress={() =>
-                    eliminarAlergia(
-                      indice
-                    )
-                  }
-                >
-
-                  <Text
-                    style={
-                      styles.textoEliminarAlergia
-                    }
-                  >
-                    ELIMINAR
-                  </Text>
-
-                </Pressable>
-
-              </View>
+              )
             )
-          )}
+          }
 
           {/* -------------------------------------- */}
           {/* ACLARACIÓN */}
@@ -736,13 +682,7 @@ export default function InicioScreen() {
                 styles.notaAlergiasTexto
               }
             >
-              La aplicación solo
-              comparará coincidencias
-              directas con los nombres
-              registrados. No se
-              inferirán alergias
-              cruzadas ni medicamentos
-              alternativos.
+              Se comparan coincidencias directas. No se infieren alergias cruzadas ni alternativas terapéuticas.
             </Text>
 
           </View>
@@ -799,157 +739,184 @@ export default function InicioScreen() {
         {/* HISTORIAL */}
         {/* ======================================== */}
 
-        {historial.length >
-          0 && (
-
-          <View
-            style={
-              styles.historialContainer
-            }
-          >
-
-            <Text
+        {
+          historial.length >
+            0 &&
+          (
+            <View
               style={
-                styles.historialTitulo
-              }
-            >
-              Consultas recientes
-            </Text>
-
-            <Text
-              style={
-                styles.historialDescripcion
-              }
-            >
-              Últimas consultas realizadas
-            </Text>
-
-            {/* ------------------------------------ */}
-            {/* BORRAR HISTORIAL */}
-            {/* ------------------------------------ */}
-
-            <Pressable
-              style={
-                styles.botonBorrarHistorial
-              }
-              onPress={
-                confirmarEliminarHistorial
+                styles.historialContainer
               }
             >
 
               <Text
                 style={
-                  styles.textoBorrarHistorial
+                  styles.historialTitulo
                 }
               >
-                BORRAR HISTORIAL
+                Consultas recientes
               </Text>
 
-            </Pressable>
+              <Text
+                style={
+                  styles.historialDescripcion
+                }
+              >
+                Últimas consultas realizadas
+              </Text>
 
-            {/* ------------------------------------ */}
-            {/* CONSULTAS */}
-            {/* ------------------------------------ */}
+              {/* ------------------------------------ */}
+              {/* BORRAR HISTORIAL */}
+              {/* ------------------------------------ */}
 
-            {historial.map(
-              (
-                consulta
-              ) => {
+              <Pressable
+                style={
+                  styles.botonBorrarHistorial
+                }
+                onPress={
+                  confirmarEliminarHistorial
+                }
+              >
 
-                const esEstimado =
-                  consulta.origenPeso ===
-                  'estimado';
+                <Text
+                  style={
+                    styles.textoBorrarHistorial
+                  }
+                >
+                  BORRAR HISTORIAL
+                </Text>
 
-                const sobre30 =
-                  consulta.pesoKg >
-                  30;
+              </Pressable>
 
-                return (
-                  <Pressable
-                    key={
-                      consulta.id
-                    }
-                    style={
-                      styles.consulta
-                    }
-                    onPress={() =>
-                      abrirConsultaHistorial(
-                        consulta
-                      )
-                    }
-                  >
+              {/* ------------------------------------ */}
+              {/* CONSULTAS */}
+              {/* ------------------------------------ */}
 
-                    <View
-                      style={
-                        styles.consultaInformacion
-                      }
-                    >
+              {
+                historial.map(
+                  (
+                    consulta
+                  ) => {
 
-                      <Text
+                    const esEstimado =
+                      consulta.origenPeso ===
+                      'estimado';
+
+                    const sobre30 =
+                      consulta.pesoKg >
+                      30;
+
+                    return (
+                      <Pressable
+                        key={
+                          consulta.id
+                        }
                         style={
-                          styles.consultaPeso
+                          styles.consulta
+                        }
+                        onPress={() =>
+                          abrirConsultaHistorial(
+                            consulta
+                          )
                         }
                       >
-                        {
-                          consulta.pesoKg
-                        }{' '}
-                        kg
-                      </Text>
 
-                      <Text
-                        style={
-                          esEstimado
-                            ? styles.consultaOrigenEstimado
-                            : styles.consultaOrigen
-                        }
-                      >
-                        {
-                          esEstimado
-                            ? '⚠ Peso estimado'
-                            : 'Peso medido'
-                        }
-                      </Text>
+                        <View
+                          style={
+                            styles.consultaInformacion
+                          }
+                        >
 
-                      {sobre30 && (
+                          <Text
+                            style={
+                              styles.consultaPeso
+                            }
+                          >
+                            {
+                              consulta.pesoKg
+                            }{' '}
+                            kg
+                          </Text>
+
+                          <Text
+                            style={
+                              esEstimado
+                                ? styles.consultaOrigenEstimado
+                                : styles.consultaOrigen
+                            }
+                          >
+                            {
+                              esEstimado
+                                ? '⚠ Peso estimado'
+                                : 'Peso medido'
+                            }
+                          </Text>
+
+                          {
+                            sobre30 &&
+                            (
+                              <Text
+                                style={
+                                  styles.consultaPesoAlto
+                                }
+                              >
+                                ⚠ Sobre 30 kg
+                              </Text>
+                            )
+                          }
+
+                          {
+                            consulta.alergias.length >
+                              0 &&
+                            (
+                              <Text
+                                style={
+                                  styles.consultaAlergias
+                                }
+                              >
+                                ⚠ {
+                                  consulta.alergias.length
+                                } {
+                                  consulta.alergias.length ===
+                                    1
+                                    ? 'alergia registrada'
+                                    : 'alergias registradas'
+                                }
+                              </Text>
+                            )
+                          }
+
+                          <Text
+                            style={
+                              styles.consultaFecha
+                            }
+                          >
+                            {
+                              new Date(
+                                consulta.fecha
+                              ).toLocaleString()
+                            }
+                          </Text>
+
+                        </View>
 
                         <Text
                           style={
-                            styles.consultaPesoAlto
+                            styles.consultaAbrir
                           }
                         >
-                          ⚠ Sobre 30 kg
+                          Abrir
                         </Text>
-                      )}
 
-                      <Text
-                        style={
-                          styles.consultaFecha
-                        }
-                      >
-                        {
-                          new Date(
-                            consulta.fecha
-                          ).toLocaleString()
-                        }
-                      </Text>
-
-                    </View>
-
-                    <Text
-                      style={
-                        styles.consultaAbrir
-                      }
-                    >
-                      Abrir
-                    </Text>
-
-                  </Pressable>
-                );
+                      </Pressable>
+                    );
+                  }
+                )
               }
-            )}
 
-          </View>
-        )}
+            </View>
+          )
+        }
 
       </ScrollView>
 
@@ -971,47 +938,87 @@ const styles =
     container: {
       flex: 1,
       backgroundColor:
-        '#F5F7FA',
+        '#EEF2F6',
     },
 
     contenido: {
       flexGrow: 1,
-      paddingHorizontal: 24,
-      paddingTop: 80,
-      paddingBottom: 40,
+      paddingHorizontal: 18,
+      paddingTop: 28,
+      paddingBottom: 48,
     },
 
     // ==================================================
-    // TÍTULO
+    // ENCABEZADO
     // ==================================================
 
+    headerClinico: {
+      backgroundColor:
+        '#0F4C81',
+      borderRadius: 18,
+      paddingHorizontal: 18,
+      paddingVertical: 20,
+      marginBottom: 14,
+    },
+
+    contextoTitulo: {
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 1.4,
+      color: '#CFE4F7',
+      marginBottom: 5,
+    },
+
     titulo: {
-      fontSize: 30,
-      fontWeight: '700',
-      textAlign: 'center',
-      marginBottom: 12,
+      fontSize: 28,
+      lineHeight: 32,
+      fontWeight: '800',
+      color: '#FFFFFF',
+      marginBottom: 5,
     },
 
     subtitulo: {
-      fontSize: 18,
-      textAlign: 'center',
-      marginBottom: 32,
-    },
-
-    seccionTitulo: {
-      fontSize: 18,
-      fontWeight: '700',
-      marginBottom: 10,
+      fontSize: 12,
+      lineHeight: 17,
+      color: '#DCEAF6',
+      maxWidth: '92%',
     },
 
     // ==================================================
     // PESO
     // ==================================================
 
+    pesoContainer: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 16,
+      padding: 14,
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#1565C0',
+      marginBottom: 14,
+    },
+
+    seccionTitulo: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: '#17202A',
+      marginBottom: 3,
+    },
+
+    seccionDescripcion: {
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#667085',
+      marginBottom: 10,
+    },
+
     filaPeso: {
       flexDirection: 'row',
-      alignItems: 'center',
-      marginBottom: 24,
+      alignItems: 'stretch',
     },
 
     input: {
@@ -1020,17 +1027,32 @@ const styles =
         '#FFFFFF',
       borderWidth: 1,
       borderColor:
-        '#B8C0CC',
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
+        '#D2DCE6',
+      borderRadius: 11,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
       fontSize: 20,
+      fontWeight: '700',
+      color: '#17202A',
+    },
+
+    unidadContainer: {
+      minWidth: 56,
+      marginLeft: 8,
+      borderRadius: 11,
+      backgroundColor:
+        '#EDF5FC',
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor:
+        '#D4E4F2',
     },
 
     unidad: {
-      fontSize: 20,
-      fontWeight: '600',
-      marginLeft: 12,
+      fontSize: 14,
+      fontWeight: '800',
+      color: '#0F4C81',
     },
 
     // ==================================================
@@ -1040,73 +1062,32 @@ const styles =
     alergiasContainer: {
       backgroundColor:
         '#FFFFFF',
-      borderRadius: 14,
-      padding: 18,
-      marginBottom: 24,
-    },
-
-    alergiasTitulo: {
-      fontSize: 19,
-      fontWeight: '700',
-    },
-
-    alergiasDescripcion: {
-      fontSize: 14,
-      lineHeight: 20,
-      color: '#666666',
-      marginTop: 5,
-      marginBottom: 16,
-    },
-
-    filaAlergia: {
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-
-    inputAlergia: {
-      flex: 1,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 14,
       borderWidth: 1,
       borderColor:
-        '#B8C0CC',
-      borderRadius: 10,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontSize: 16,
-      backgroundColor:
-        '#FFFFFF',
-    },
-
-    botonAgregarAlergia: {
-      marginLeft: 8,
-      backgroundColor:
-        '#1565C0',
-      borderRadius: 10,
-      paddingHorizontal: 14,
-      paddingVertical: 13,
-    },
-
-    textoBotonAgregarAlergia: {
-      color: '#FFFFFF',
-      fontSize: 13,
-      fontWeight: '700',
+        '#DCE3EA',
     },
 
     sinAlergias: {
-      fontSize: 14,
-      color: '#777777',
-      marginTop: 14,
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#7A8490',
+      marginTop: 3,
+      marginBottom: 2,
     },
 
     alergiaItem: {
-      marginTop: 12,
-      borderWidth: 1,
-      borderColor:
-        '#F5B7B1',
+      marginTop: 9,
       backgroundColor:
-        '#FDECEC',
-      borderRadius: 10,
-      paddingVertical: 11,
-      paddingHorizontal: 12,
+        '#FFF1F0',
+      borderRadius: 9,
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#B42318',
+      paddingVertical: 9,
+      paddingHorizontal: 10,
 
       flexDirection: 'row',
       alignItems: 'center',
@@ -1121,40 +1102,45 @@ const styles =
     },
 
     alergiaIcono: {
-      fontSize: 17,
-      marginRight: 8,
-      color: '#842029',
+      fontSize: 13,
+      marginRight: 7,
+      color: '#9A2C25',
     },
 
     alergiaNombre: {
       flex: 1,
-      fontSize: 16,
-      fontWeight: '700',
-      color: '#842029',
+      fontSize: 12,
+      fontWeight: '800',
+      color: '#9A2C25',
     },
 
     botonEliminarAlergia: {
-      marginLeft: 10,
+      marginLeft: 8,
+      paddingVertical: 4,
+      paddingHorizontal: 2,
     },
 
     textoEliminarAlergia: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: '#B00020',
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#9A2C25',
     },
 
     notaAlergias: {
       backgroundColor:
-        '#F5F7FA',
-      borderRadius: 10,
-      padding: 12,
-      marginTop: 16,
+        '#F8FAFC',
+      borderRadius: 9,
+      padding: 9,
+      marginTop: 10,
+      borderLeftWidth: 3,
+      borderLeftColor:
+        '#9EBAD3',
     },
 
     notaAlergiasTexto: {
-      fontSize: 12,
-      lineHeight: 17,
-      color: '#666666',
+      fontSize: 9,
+      lineHeight: 14,
+      color: '#667085',
     },
 
     // ==================================================
@@ -1163,16 +1149,20 @@ const styles =
 
     boton: {
       backgroundColor:
-        '#1565C0',
-      paddingVertical: 16,
+        '#0F4C81',
+      paddingVertical: 14,
       borderRadius: 12,
+      borderWidth: 1,
+      borderColor:
+        '#0B3B65',
     },
 
     textoBoton: {
       color: '#FFFFFF',
-      fontSize: 17,
-      fontWeight: '700',
+      fontSize: 13,
+      fontWeight: '800',
       textAlign: 'center',
+      letterSpacing: 0.3,
     },
 
     // ==================================================
@@ -1180,21 +1170,21 @@ const styles =
     // ==================================================
 
     botonPesoDesconocido: {
-      marginTop: 12,
+      marginTop: 9,
       backgroundColor:
         '#FFFFFF',
       borderWidth: 1,
       borderColor:
-        '#1565C0',
+        '#C8D6E5',
       borderRadius: 12,
-      paddingVertical: 15,
+      paddingVertical: 12,
     },
 
     textoPesoDesconocido: {
-      color: '#1565C0',
+      color: '#0F4C81',
       textAlign: 'center',
-      fontWeight: '700',
-      fontSize: 16,
+      fontWeight: '800',
+      fontSize: 11,
     },
 
     // ==================================================
@@ -1202,30 +1192,36 @@ const styles =
     // ==================================================
 
     historialContainer: {
-      marginTop: 36,
+      marginTop: 24,
     },
 
     historialTitulo: {
-      fontSize: 21,
-      fontWeight: '700',
+      fontSize: 16,
+      fontWeight: '800',
+      color: '#17202A',
     },
 
     historialDescripcion: {
-      fontSize: 14,
-      color: '#666666',
-      marginTop: 4,
-      marginBottom: 14,
+      fontSize: 10,
+      color: '#667085',
+      marginTop: 2,
+      marginBottom: 9,
     },
 
     botonBorrarHistorial: {
       alignSelf: 'flex-start',
-      marginBottom: 16,
+      marginBottom: 10,
+      backgroundColor:
+        '#FFF7F6',
+      borderRadius: 20,
+      paddingHorizontal: 9,
+      paddingVertical: 5,
     },
 
     textoBorrarHistorial: {
-      fontSize: 14,
-      fontWeight: '700',
-      color: '#B00020',
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#9A2C25',
     },
 
     // ==================================================
@@ -1235,9 +1231,12 @@ const styles =
     consulta: {
       backgroundColor:
         '#FFFFFF',
-      borderRadius: 12,
-      padding: 16,
-      marginBottom: 10,
+      borderRadius: 14,
+      padding: 12,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
 
       flexDirection: 'row',
       justifyContent:
@@ -1250,40 +1249,60 @@ const styles =
     },
 
     consultaPeso: {
-      fontSize: 19,
-      fontWeight: '700',
+      fontSize: 17,
+      fontWeight: '800',
+      color: '#0F4C81',
     },
 
     consultaOrigen: {
-      fontSize: 12,
-      color: '#666666',
-      marginTop: 3,
+      fontSize: 9,
+      color: '#667085',
+      marginTop: 2,
     },
 
     consultaOrigenEstimado: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: '#8A6500',
-      marginTop: 3,
+      alignSelf: 'flex-start',
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#7A5700',
+      backgroundColor:
+        '#FFF1C7',
+      borderRadius: 20,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      marginTop: 4,
     },
 
     consultaPesoAlto: {
-      fontSize: 12,
+      alignSelf: 'flex-start',
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#9A2C25',
+      backgroundColor:
+        '#FFF1F0',
+      borderRadius: 20,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      marginTop: 4,
+    },
+
+    consultaAlergias: {
+      fontSize: 9,
       fontWeight: '700',
-      color: '#842029',
-      marginTop: 3,
+      color: '#9A2C25',
+      marginTop: 4,
     },
 
     consultaFecha: {
-      fontSize: 13,
-      color: '#666666',
+      fontSize: 9,
+      color: '#8A939D',
       marginTop: 4,
     },
 
     consultaAbrir: {
-      fontSize: 15,
-      fontWeight: '700',
-      color: '#1565C0',
-      marginLeft: 15,
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#0F4C81',
+      marginLeft: 12,
     },
   });

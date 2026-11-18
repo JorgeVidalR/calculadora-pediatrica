@@ -4,6 +4,10 @@ import {
 } from 'expo-router';
 
 import {
+  useState,
+} from 'react';
+
+import {
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -45,9 +49,20 @@ import {
 import PesoInvalidoScreen
   from '@/components/PesoInvalidoScreen';
 
+import AccesosRapidosReanimacion
+  from '@/components/AccesosRapidosReanimacion';
+
 import type {
   OrigenPeso,
 } from '../domain/patient/weightOrigin';
+
+import {
+  RCP_ALTA_CALIDAD_2025,
+} from '@/domain/reanimation/highQualityCpr';
+
+import {
+  GUIA_REANIMACION_AHA_2025,
+} from '@/domain/reanimation/resuscitationGuidance';
 
 // ==================================================
 // PANTALLA
@@ -64,6 +79,7 @@ export default function ReanimacionScreen() {
       peso?: string | string[];
       origenPeso?: OrigenPeso;
       alergias?: string | string[];
+      fuentePeso?: string | string[];
     }>();
 
   // ==================================================
@@ -97,6 +113,47 @@ export default function ReanimacionScreen() {
     serializarAlergias(
       alergias
     );
+
+
+  // ==================================================
+  // FUENTE DEL PESO ESTIMADO
+  // ==================================================
+
+  const fuentePeso =
+    Array.isArray(
+      parametros.fuentePeso
+    )
+      ? parametros.fuentePeso[0]
+      : parametros.fuentePeso;
+
+  // ==================================================
+  // MÓDULOS VISITADOS
+  // ==================================================
+
+  const [
+    moduloEquipamientoVisitado,
+    setModuloEquipamientoVisitado,
+  ] =
+    useState(false);
+
+  const [
+    moduloMedicamentosVisitado,
+    setModuloMedicamentosVisitado,
+  ] =
+    useState(false);
+
+  const [
+    moduloInfusionesVisitado,
+    setModuloInfusionesVisitado,
+  ] =
+    useState(false);
+
+
+  const [
+    detallesRcpAbiertos,
+    setDetallesRcpAbiertos,
+  ] =
+    useState(false);
 
   // ==================================================
   // PROTECCIÓN ANTE PESO INVÁLIDO
@@ -181,13 +238,35 @@ export default function ReanimacionScreen() {
         {/* TÍTULO */}
         {/* ======================================== */}
 
-        <Text
+        <View
           style={
-            styles.titulo
+            styles.headerClinico
           }
         >
-          Reanimación Pediátrica
-        </Text>
+          <Text
+            style={
+              styles.contextoTitulo
+            }
+          >
+            SOPORTE CLÍNICO
+          </Text>
+
+          <Text
+            style={
+              styles.titulo
+            }
+          >
+            Reanimación pediátrica
+          </Text>
+
+          <Text
+            style={
+              styles.subtitulo
+            }
+          >
+            Información prioritaria calculada según el peso del paciente.
+          </Text>
+        </View>
 
         {/* ======================================== */}
         {/* PESO DEL PACIENTE */}
@@ -199,21 +278,65 @@ export default function ReanimacionScreen() {
           }
         >
 
-          <Text
+          <View
             style={
-              styles.pesoLabel
+              styles.pesoCabecera
             }
           >
-            Peso del paciente
-          </Text>
+            <Text
+              style={
+                styles.pesoLabel
+              }
+            >
+              PESO DEL PACIENTE
+            </Text>
 
-          <Text
+            <View
+              style={[
+                styles.estadoPesoBadge,
+                pesoEsEstimado
+                  ? styles.estadoPesoEstimado
+                  : styles.estadoPesoMedido,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.estadoPesoTexto,
+                  pesoEsEstimado
+                    ? styles.estadoPesoTextoEstimado
+                    : styles.estadoPesoTextoMedido,
+                ]}
+              >
+                {
+                  pesoEsEstimado
+                    ? 'ESTIMADO'
+                    : 'MEDIDO'
+                }
+              </Text>
+            </View>
+          </View>
+
+          <View
             style={
-              styles.peso
+              styles.pesoPrincipalFila
             }
           >
-            {peso} kg
-          </Text>
+            <Text
+              style={
+                styles.peso
+              }
+            >
+              {peso}
+            </Text>
+
+            <Text
+              style={
+                styles.pesoUnidad
+              }
+            >
+              kg
+            </Text>
+          </View>
 
           {/* -------------------------------------- */}
           {/* PESO ESTIMADO */}
@@ -240,12 +363,21 @@ export default function ReanimacionScreen() {
                   styles.advertenciaPesoEstimadoTexto
                 }
               >
-                Los cálculos utilizan un
-                peso de referencia
-                estimado y no un peso
-                medido directamente al
-                paciente.
+                Referencia estimada para los cálculos.
               </Text>
+
+              {
+                fuentePeso &&
+                (
+                  <Text
+                    style={
+                      styles.fuentePesoTexto
+                    }
+                  >
+                    Fuente: {fuentePeso}
+                  </Text>
+                )
+              }
 
             </View>
           )}
@@ -275,11 +407,8 @@ export default function ReanimacionScreen() {
                   styles.advertenciaPesoAltoTexto
                 }
               >
-                El peso supera el rango
-                pediátrico habitual de
-                hasta 30 kg definido
-                actualmente en la
-                aplicación.
+                Valor sobre el rango pediátrico
+                habitual definido por la aplicación.
               </Text>
 
               <Text
@@ -287,16 +416,58 @@ export default function ReanimacionScreen() {
                   styles.advertenciaPesoAltoDetalle
                 }
               >
-                El valor puede seguir
-                utilizándose y los
-                cálculos no serán
-                bloqueados.
+                Los cálculos continúan disponibles.
               </Text>
 
             </View>
           )}
 
         </View>
+
+        {/* ======================================== */}
+        {/* ACCESOS RÁPIDOS */}
+        {/* ======================================== */}
+
+        <AccesosRapidosReanimacion
+          peso={
+            peso
+          }
+          origenPeso={
+            origenPeso
+          }
+          alergias={
+            alergias
+          }
+          moduloActivo="reanimacion"
+          fuentePeso={
+            fuentePeso
+          }
+          cambiarPesoConBack
+          onAbrirEquipamiento={() =>
+            setModuloEquipamientoVisitado(
+              true
+            )
+          }
+          onAbrirMedicamentos={() =>
+            setModuloMedicamentosVisitado(
+              true
+            )
+          }
+          onAbrirInfusiones={() =>
+            setModuloInfusionesVisitado(
+              true
+            )
+          }
+          moduloEquipamientoVisitado={
+            moduloEquipamientoVisitado
+          }
+          moduloMedicamentosVisitado={
+            moduloMedicamentosVisitado
+          }
+          moduloInfusionesVisitado={
+            moduloInfusionesVisitado
+          }
+        />
 
         {/* ======================================== */}
         {/* ALERGIAS DECLARADAS */}
@@ -323,8 +494,7 @@ export default function ReanimacionScreen() {
                 styles.alergiasDescripcion
               }
             >
-              Alergias registradas para
-              esta consulta:
+              Alergias registradas:
             </Text>
 
             {alergias.map(
@@ -367,11 +537,7 @@ export default function ReanimacionScreen() {
                 styles.alergiasNota
               }
             >
-              Se mostrarán advertencias
-              únicamente cuando exista
-              una coincidencia directa
-              con el nombre de un
-              medicamento.
+              Se alertará ante coincidencias directas.
             </Text>
 
           </View>
@@ -381,13 +547,35 @@ export default function ReanimacionScreen() {
         {/* INFORMACIÓN PRIORITARIA */}
         {/* ======================================== */}
 
-        <Text
+        <View
           style={
-            styles.seccionTitulo
+            styles.seccionCabecera
           }
         >
-          Información prioritaria
-        </Text>
+          <View
+            style={
+              styles.seccionIndicador
+            }
+          />
+
+          <View>
+            <Text
+              style={
+                styles.seccionTitulo
+              }
+            >
+              Información prioritaria
+            </Text>
+
+            <Text
+              style={
+                styles.seccionDescripcion
+              }
+            >
+              Dosis, energía y equipamiento de consulta rápida.
+            </Text>
+          </View>
+        </View>
 
         {/* ======================================== */}
         {/* 1. ADRENALINA IV / IO */}
@@ -417,6 +605,14 @@ export default function ReanimacionScreen() {
 
             <Text
               style={
+                styles.etiquetaCritica
+              }
+            >
+              MEDICAMENTO PRIORITARIO
+            </Text>
+
+            <Text
+              style={
                 styles.nombre
               }
             >
@@ -436,10 +632,6 @@ export default function ReanimacionScreen() {
                 VÍA IV / IO
               </Text>
             </View>
-
-            {/* ------------------------------------ */}
-            {/* ALERTA DE ALERGIA */}
-            {/* ------------------------------------ */}
 
             {alergiaAdrenalina && (
 
@@ -534,6 +726,102 @@ export default function ReanimacionScreen() {
               }
             </Text>
 
+            <View
+              style={
+                styles.guiaClinica
+              }
+            >
+
+              <Text
+                style={
+                  styles.guiaClinicaTitulo
+                }
+              >
+                Secuencia durante reanimación
+              </Text>
+
+              <Text
+                style={
+                  styles.guiaClinicaTexto
+                }
+              >
+                Repetir cada{' '}
+                {
+                  GUIA_REANIMACION_AHA_2025
+                    .adrenalinaIvIo
+                    .intervaloMinutosMinimo
+                }
+                –
+                {
+                  GUIA_REANIMACION_AHA_2025
+                    .adrenalinaIvIo
+                    .intervaloMinutosMaximo
+                } minutos.
+              </Text>
+
+              <Text
+                style={
+                  styles.guiaClinicaTexto
+                }
+              >
+                Dosis máxima:{' '}
+                {
+                  GUIA_REANIMACION_AHA_2025
+                    .adrenalinaIvIo
+                    .dosisMaximaMg
+                } mg por administración.
+              </Text>
+
+              <Text
+                style={
+                  styles.guiaClinicaSubtitulo
+                }
+              >
+                Ritmo no desfibrilable
+              </Text>
+
+              <Text
+                style={
+                  styles.guiaClinicaTexto
+                }
+              >
+                {
+                  GUIA_REANIMACION_AHA_2025
+                    .adrenalinaIvIo
+                    .ritmoNoDesfibrilable
+                }
+              </Text>
+
+              <Text
+                style={
+                  styles.guiaClinicaSubtitulo
+                }
+              >
+                Ritmo desfibrilable
+              </Text>
+
+              <Text
+                style={
+                  styles.guiaClinicaTexto
+                }
+              >
+                {
+                  GUIA_REANIMACION_AHA_2025
+                    .adrenalinaIvIo
+                    .ritmoDesfibrilable
+                }
+              </Text>
+
+            </View>
+
+            <Text
+              style={
+                styles.fuenteClinica
+              }
+            >
+              Fuente: AHA / AAP 2025
+            </Text>
+
           </View>
 
         </View>
@@ -586,10 +874,6 @@ export default function ReanimacionScreen() {
                 VÍA TET
               </Text>
             </View>
-
-            {/* ------------------------------------ */}
-            {/* ALERTA DE ALERGIA */}
-            {/* ------------------------------------ */}
 
             {alergiaAdrenalina && (
 
@@ -707,13 +991,14 @@ export default function ReanimacionScreen() {
         </View>
 
         {/* ======================================== */}
-        {/* 3. MASAJE EXTERNO */}
+        {/* 3. RCP DE ALTA CALIDAD */}
         {/* ======================================== */}
 
         <View
-          style={
-            styles.tarjeta
-          }
+          style={[
+            styles.tarjeta,
+            styles.tarjetaRcp,
+          ]}
         >
 
           <Text
@@ -735,16 +1020,329 @@ export default function ReanimacionScreen() {
                 styles.nombre
               }
             >
-              Masaje externo
+              RCP de alta calidad
             </Text>
 
-            <Text
+            <View
               style={
-                styles.pendiente
+                styles.rcpFuenteBadge
               }
             >
-              Información pendiente
-            </Text>
+              <Text
+                style={
+                  styles.rcpFuenteBadgeTexto
+                }
+              >
+                AHA / AAP 2025
+              </Text>
+            </View>
+
+            <View
+              style={
+                styles.rcpBloquePrincipal
+              }
+            >
+
+              <Text
+                style={
+                  styles.rcpDatoDestacado
+                }
+              >
+                {
+                  RCP_ALTA_CALIDAD_2025
+                    .frecuenciaCompresiones
+                    .minimoPorMinuto
+                }
+                {'–'}
+                {
+                  RCP_ALTA_CALIDAD_2025
+                    .frecuenciaCompresiones
+                    .maximoPorMinuto
+                } compresiones/min
+              </Text>
+
+              <Text
+                style={
+                  styles.rcpResumenEtiqueta
+                }
+              >
+                PROFUNDIDAD
+              </Text>
+
+              <Text
+                style={
+                  styles.rcpResumenTexto
+                }
+              >
+                Lactante: ~{
+                  RCP_ALTA_CALIDAD_2025
+                    .profundidad
+                    .lactanteAproximadoCm
+                } cm · Niño: ~{
+                  RCP_ALTA_CALIDAD_2025
+                    .profundidad
+                    .ninoAproximadoCm
+                } cm
+              </Text>
+
+              <Text
+                style={[
+                  styles.rcpResumenEtiqueta,
+                  styles.rcpResumenSeparado,
+                ]}
+              >
+                SIN VÍA AÉREA AVANZADA
+              </Text>
+
+              <Text
+                style={
+                  styles.rcpResumenTexto
+                }
+              >
+                1 reanimador:{' '}
+                {
+                  RCP_ALTA_CALIDAD_2025
+                    .sinViaAereaAvanzada
+                    .unReanimador
+                }
+              </Text>
+
+              <Text
+                style={
+                  styles.rcpResumenTexto
+                }
+              >
+                2 reanimadores, prepubertad:{' '}
+                {
+                  RCP_ALTA_CALIDAD_2025
+                    .sinViaAereaAvanzada
+                    .dosReanimadoresPrepubertad
+                }
+              </Text>
+
+            </View>
+
+            <Pressable
+              style={
+                styles.rcpBotonDetalles
+              }
+              onPress={() =>
+                setDetallesRcpAbiertos(
+                  actual =>
+                    !actual
+                )
+              }
+            >
+
+              <Text
+                style={
+                  styles.rcpBotonDetallesTexto
+                }
+              >
+                {
+                  detallesRcpAbiertos
+                    ? 'OCULTAR DETALLES DE RCP'
+                    : 'VER DETALLES DE RCP'
+                }
+              </Text>
+
+            </Pressable>
+
+            {
+              detallesRcpAbiertos &&
+              (
+                <View
+                  style={
+                    styles.rcpDetallesExpandibles
+                  }
+                >
+
+                  <View
+                    style={
+                      styles.rcpBloque
+                    }
+                  >
+
+                    <Text
+                      style={
+                        styles.rcpSubtitulo
+                      }
+                    >
+                      Calidad de las compresiones
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.rcpDetalle
+                      }
+                    >
+                      • {
+                        RCP_ALTA_CALIDAD_2025
+                          .retrocesoToracico
+                      }
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.rcpDetalle
+                      }
+                    >
+                      • {
+                        RCP_ALTA_CALIDAD_2025
+                          .interrupciones
+                      }
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.rcpDetalle
+                      }
+                    >
+                      • {
+                        RCP_ALTA_CALIDAD_2025
+                          .cambioReanimador
+                          .descripcion
+                      }
+                    </Text>
+
+                  </View>
+
+                  <View
+                    style={
+                      styles.rcpBloque
+                    }
+                  >
+
+                    <Text
+                      style={
+                        styles.rcpSubtitulo
+                      }
+                    >
+                      Sin vía aérea avanzada
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.rcpDetalle
+                      }
+                    >
+                      1 reanimador:{' '}
+                      {
+                        RCP_ALTA_CALIDAD_2025
+                          .sinViaAereaAvanzada
+                          .unReanimador
+                      }
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.rcpDetalle
+                      }
+                    >
+                      2 reanimadores, prepubertad:{' '}
+                      {
+                        RCP_ALTA_CALIDAD_2025
+                          .sinViaAereaAvanzada
+                          .dosReanimadoresPrepubertad
+                      }
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.rcpDetalle
+                      }
+                    >
+                      2 reanimadores, postpubertad:{' '}
+                      {
+                        RCP_ALTA_CALIDAD_2025
+                          .sinViaAereaAvanzada
+                          .dosReanimadoresPostpubertad
+                      }
+                    </Text>
+
+                  </View>
+
+                  <View
+                    style={
+                      styles.rcpBloque
+                    }
+                  >
+
+                    <Text
+                      style={
+                        styles.rcpSubtitulo
+                      }
+                    >
+                      Con vía aérea avanzada
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.rcpDetalle
+                      }
+                    >
+                      • {
+                        RCP_ALTA_CALIDAD_2025
+                          .conViaAereaAvanzada
+                          .compresiones
+                      }
+                    </Text>
+
+                    <Text
+                      style={
+                        styles.rcpDetalle
+                      }
+                    >
+                      • {
+                        RCP_ALTA_CALIDAD_2025
+                          .conViaAereaAvanzada
+                          .ventilacion
+                      }
+                    </Text>
+
+                  </View>
+
+                  <View
+                    style={
+                      styles.rcpAdvertencia
+                    }
+                  >
+
+                    <Text
+                      style={
+                        styles.rcpAdvertenciaTexto
+                      }
+                    >
+                      {
+                        RCP_ALTA_CALIDAD_2025
+                          .alcance
+                      }
+                    </Text>
+
+                  </View>
+
+                  <Text
+                    style={
+                      styles.rcpReferencia
+                    }
+                  >
+                    Fuente:{' '}
+                    {
+                      RCP_ALTA_CALIDAD_2025
+                        .referencia
+                        .organizacion
+                    }{' '}
+                    —{' '}
+                    {
+                      RCP_ALTA_CALIDAD_2025
+                        .referencia
+                        .version
+                    }
+                  </Text>
+
+                </View>
+              )
+            }
 
           </View>
 
@@ -935,7 +1533,15 @@ export default function ReanimacionScreen() {
                 styles.nombre
               }
             >
-              Cardioversión
+              Cardioversión sincronizada
+            </Text>
+
+            <Text
+              style={
+                styles.secuenciaEtiqueta
+              }
+            >
+              ENERGÍA INICIAL
             </Text>
 
             <Text
@@ -962,14 +1568,53 @@ export default function ReanimacionScreen() {
               J
             </Text>
 
-            <Text
+            <View
               style={
-                styles.detalle
+                styles.guiaClinica
               }
             >
-              Valores calculados según
-              peso y regla registrada en
-              la Hoja de PARO.
+
+              <Text
+                style={
+                  styles.guiaClinicaTitulo
+                }
+              >
+                Si la cardioversión no es efectiva
+              </Text>
+
+              <Text
+                style={
+                  styles.guiaClinicaTextoDestacado
+                }
+              >
+                Aumentar a{' '}
+                {
+                  GUIA_REANIMACION_AHA_2025
+                    .cardioversionSincronizada
+                    .energiaSiguienteJkg
+                } J/kg.
+              </Text>
+
+              <Text
+                style={
+                  styles.guiaClinicaTexto
+                }
+              >
+                {
+                  GUIA_REANIMACION_AHA_2025
+                    .cardioversionSincronizada
+                    .sedacion
+                }
+              </Text>
+
+            </View>
+
+            <Text
+              style={
+                styles.fuenteClinica
+              }
+            >
+              Fuente: AHA / AAP 2025
             </Text>
 
           </View>
@@ -1010,6 +1655,14 @@ export default function ReanimacionScreen() {
 
             <Text
               style={
+                styles.secuenciaEtiqueta
+              }
+            >
+              1ª DESCARGA
+            </Text>
+
+            <Text
+              style={
                 styles.dato
               }
             >
@@ -1018,6 +1671,14 @@ export default function ReanimacionScreen() {
                 desfibrilacion.dosis2JouleKg
               }{' '}
               J
+            </Text>
+
+            <Text
+              style={
+                styles.secuenciaEtiqueta
+              }
+            >
+              2ª DESCARGA
             </Text>
 
             <Text
@@ -1032,147 +1693,60 @@ export default function ReanimacionScreen() {
               J
             </Text>
 
-            <Text
+            <View
               style={
-                styles.detalle
+                styles.guiaClinica
               }
             >
-              Valores calculados según
-              peso y regla registrada en
-              la Hoja de PARO.
+
+              <Text
+                style={
+                  styles.guiaClinicaTitulo
+                }
+              >
+                Descargas posteriores
+              </Text>
+
+              <Text
+                style={
+                  styles.guiaClinicaTextoDestacado
+                }
+              >
+                ≥{' '}
+                {
+                  GUIA_REANIMACION_AHA_2025
+                    .desfibrilacion
+                    .descargasPosterioresMinJkg
+                } J/kg
+              </Text>
+
+              <Text
+                style={
+                  styles.guiaClinicaTexto
+                }
+              >
+                Máximo:{' '}
+                {
+                  GUIA_REANIMACION_AHA_2025
+                    .desfibrilacion
+                    .maximoJkg
+                } J/kg o dosis máxima para adultos.
+              </Text>
+
+            </View>
+
+            <Text
+              style={
+                styles.fuenteClinica
+              }
+            >
+              Fuente: AHA / AAP 2025
             </Text>
 
           </View>
 
         </View>
 
-        {/* ======================================== */}
-        {/* EQUIPAMIENTO */}
-        {/* ======================================== */}
-
-        <Pressable
-          style={
-            styles.botonEquipamiento
-          }
-          onPress={() =>
-            router.push({
-              pathname:
-                '/equipamiento',
-
-              params: {
-                peso:
-                  peso.toString(),
-
-                origenPeso,
-              },
-            })
-          }
-        >
-
-          <Text
-            style={
-              styles.textoEquipamiento
-            }
-          >
-            VER EQUIPAMIENTO COMPLETO
-          </Text>
-
-        </Pressable>
-
-        {/* ======================================== */}
-        {/* MEDICAMENTOS */}
-        {/* ======================================== */}
-
-        <Pressable
-          style={
-            styles.botonMedicamentos
-          }
-          onPress={() =>
-            router.push({
-              pathname:
-                '/medicamentos',
-
-              params: {
-                peso:
-                  peso.toString(),
-
-                origenPeso,
-
-                alergias:
-                  alergiasSerializadas,
-              },
-            })
-          }
-        >
-
-          <Text
-            style={
-              styles.textoMedicamentos
-            }
-          >
-            VER MEDICAMENTOS
-          </Text>
-
-        </Pressable>
-
-        {/* ======================================== */}
-        {/* INFUSIONES */}
-        {/* ======================================== */}
-
-        <Pressable
-          style={
-            styles.botonInfusiones
-          }
-          onPress={() =>
-            router.push({
-              pathname:
-                '/infusiones',
-
-              params: {
-                peso:
-                  peso.toString(),
-
-                origenPeso,
-
-                alergias:
-                  alergiasSerializadas,
-              },
-            })
-          }
-        >
-
-          <Text
-            style={
-              styles.textoInfusiones
-            }
-          >
-            VER INFUSIONES CONTINUAS
-          </Text>
-
-        </Pressable>
-
-        {/* ======================================== */}
-        {/* CAMBIAR PESO */}
-        {/* ======================================== */}
-
-        <Pressable
-          style={
-            styles.botonVolver
-          }
-          onPress={() =>
-            router.back()
-          }
-        >
-
-          <Text
-            style={
-              styles.textoVolver
-            }
-          >
-            CAMBIAR PESO
-          </Text>
-
-        </Pressable>
 
       </ScrollView>
 
@@ -1206,19 +1780,48 @@ const styles =
     container: {
       flex: 1,
       backgroundColor:
-        '#F5F7FA',
+        '#EEF2F6',
     },
 
     contenido: {
-      padding: 24,
-      paddingTop: 60,
-      paddingBottom: 40,
+      paddingHorizontal: 18,
+      paddingTop: 28,
+      paddingBottom: 48,
+    },
+
+    // ==================================================
+    // ENCABEZADO
+    // ==================================================
+
+    headerClinico: {
+      backgroundColor:
+        '#0F4C81',
+      borderRadius: 18,
+      paddingHorizontal: 18,
+      paddingVertical: 18,
+      marginBottom: 14,
+    },
+
+    contextoTitulo: {
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 1.4,
+      color: '#CFE4F7',
+      marginBottom: 5,
     },
 
     titulo: {
-      fontSize: 28,
-      fontWeight: '700',
-      marginBottom: 24,
+      fontSize: 27,
+      fontWeight: '800',
+      color: '#FFFFFF',
+      marginBottom: 5,
+    },
+
+    subtitulo: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: '#DCEAF6',
+      maxWidth: '92%',
     },
 
     // ==================================================
@@ -1228,75 +1831,142 @@ const styles =
     pesoContainer: {
       backgroundColor:
         '#FFFFFF',
-      borderRadius: 14,
-      padding: 20,
-      marginBottom: 20,
+      borderRadius: 18,
+      padding: 16,
+      marginBottom: 14,
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
+    },
+
+    pesoCabecera: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
     },
 
     pesoLabel: {
-      fontSize: 15,
-      color: '#666666',
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#667085',
+      letterSpacing: 0.7,
+    },
+
+    estadoPesoBadge: {
+      borderRadius: 20,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+    },
+
+    estadoPesoEstimado: {
+      backgroundColor:
+        '#FFF1C7',
+    },
+
+    estadoPesoMedido: {
+      backgroundColor:
+        '#DFF3E7',
+    },
+
+    estadoPesoTexto: {
+      fontSize: 9,
+      fontWeight: '800',
+      letterSpacing: 0.5,
+    },
+
+    estadoPesoTextoEstimado: {
+      color: '#7A5700',
+    },
+
+    estadoPesoTextoMedido: {
+      color: '#1B6B3A',
+    },
+
+    pesoPrincipalFila: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      marginTop: 5,
     },
 
     peso: {
-      fontSize: 32,
+      fontSize: 42,
+      lineHeight: 46,
+      fontWeight: '800',
+      color: '#17202A',
+    },
+
+    pesoUnidad: {
+      fontSize: 18,
       fontWeight: '700',
-      marginTop: 5,
+      color: '#667085',
+      marginLeft: 5,
+      marginBottom: 5,
     },
 
     advertenciaPesoEstimado: {
       backgroundColor:
-        '#FFF3CD',
-      borderRadius: 12,
-      padding: 16,
-      marginTop: 14,
-      borderWidth: 1,
-      borderColor:
-        '#FFE69C',
+        '#FFF9E8',
+      borderRadius: 10,
+      paddingHorizontal: 11,
+      paddingVertical: 9,
+      marginTop: 11,
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#D8A600',
     },
 
     advertenciaPesoEstimadoTitulo: {
-      fontSize: 16,
-      fontWeight: '700',
-      marginBottom: 5,
-      color: '#664D03',
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#6D5200',
     },
 
     advertenciaPesoEstimadoTexto: {
-      fontSize: 14,
-      lineHeight: 20,
-      color: '#664D03',
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#775D12',
+      marginTop: 2,
+    },
+
+    fuentePesoTexto: {
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#8B711F',
+      marginTop: 2,
+      fontWeight: '600',
     },
 
     advertenciaPesoAlto: {
       backgroundColor:
-        '#FDECEC',
-      borderRadius: 12,
-      padding: 16,
-      marginTop: 14,
-      borderWidth: 1,
-      borderColor:
-        '#F5B7B1',
+        '#FFF1F0',
+      borderRadius: 10,
+      paddingHorizontal: 11,
+      paddingVertical: 9,
+      marginTop: 9,
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#B42318',
     },
 
     advertenciaPesoAltoTitulo: {
-      fontSize: 16,
-      fontWeight: '700',
-      marginBottom: 5,
-      color: '#842029',
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#8F241C',
     },
 
     advertenciaPesoAltoTexto: {
-      fontSize: 14,
-      lineHeight: 20,
-      color: '#842029',
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#8F241C',
+      marginTop: 2,
     },
 
     advertenciaPesoAltoDetalle: {
-      fontSize: 13,
-      lineHeight: 19,
-      color: '#842029',
-      marginTop: 6,
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#8F241C',
+      marginTop: 3,
+      fontWeight: '600',
     },
 
     // ==================================================
@@ -1305,273 +1975,551 @@ const styles =
 
     alergiasContainer: {
       backgroundColor:
-        '#FDECEC',
+        '#FFF7F6',
       borderWidth: 1,
       borderColor:
-        '#F5B7B1',
+        '#ECC9C5',
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#B42318',
       borderRadius: 14,
-      padding: 18,
-      marginBottom: 28,
+      padding: 13,
+      marginBottom: 18,
     },
 
     alergiasTitulo: {
-      fontSize: 18,
-      fontWeight: '700',
-      color: '#842029',
+      fontSize: 14,
+      fontWeight: '800',
+      color: '#9A2C25',
     },
 
     alergiasDescripcion: {
-      fontSize: 14,
-      color: '#842029',
-      marginTop: 5,
-      marginBottom: 8,
+      fontSize: 11,
+      color: '#9A2C25',
+      marginTop: 3,
+      marginBottom: 5,
     },
 
     alergiaFila: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginTop: 4,
+      marginTop: 2,
     },
 
     alergiaPunto: {
-      fontSize: 18,
-      color: '#842029',
-      marginRight: 7,
+      fontSize: 14,
+      color: '#9A2C25',
+      marginRight: 5,
     },
 
     alergiaNombre: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: '#842029',
+      fontSize: 13,
+      fontWeight: '800',
+      color: '#9A2C25',
     },
 
     alergiasNota: {
-      fontSize: 12,
-      lineHeight: 17,
-      color: '#842029',
-      marginTop: 12,
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#A14C45',
+      marginTop: 7,
     },
 
     // ==================================================
-    // INFORMACIÓN
+    // CABECERA DE SECCIÓN
     // ==================================================
+
+    seccionCabecera: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      marginTop: 4,
+      marginBottom: 12,
+      paddingHorizontal: 2,
+    },
+
+    seccionIndicador: {
+      width: 4,
+      borderRadius: 4,
+      backgroundColor:
+        '#1565C0',
+      marginRight: 10,
+    },
 
     seccionTitulo: {
-      fontSize: 20,
-      fontWeight: '700',
-      marginBottom: 16,
+      fontSize: 19,
+      fontWeight: '800',
+      color: '#17202A',
     },
+
+    seccionDescripcion: {
+      fontSize: 11,
+      color: '#667085',
+      marginTop: 2,
+    },
+
+    // ==================================================
+    // TARJETAS CLÍNICAS
+    // ==================================================
 
     tarjeta: {
       backgroundColor:
         '#FFFFFF',
-      borderRadius: 12,
-      padding: 16,
-      marginBottom: 12,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 10,
       flexDirection: 'row',
       alignItems: 'flex-start',
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#6A9BC4',
     },
 
     tarjetaTet: {
-      borderWidth: 1,
-      borderColor:
-        '#E0A800',
+      borderLeftColor:
+        '#D6A400',
+      backgroundColor:
+        '#FFFDF7',
     },
 
     tarjetaConAlergia: {
-      borderWidth: 2,
+      borderWidth: 1,
+      borderLeftWidth: 5,
       borderColor:
-        '#B00020',
+        '#EDC5C1',
+      borderLeftColor:
+        '#B42318',
+      backgroundColor:
+        '#FFF9F8',
     },
 
     numero: {
-      fontSize: 22,
-      fontWeight: '700',
-      marginRight: 16,
-      width: 25,
+      fontSize: 13,
+      fontWeight: '800',
+      color: '#FFFFFF',
+      backgroundColor:
+        '#1565C0',
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      textAlign: 'center',
+      lineHeight: 28,
+      marginRight: 11,
+      overflow: 'hidden',
     },
 
     informacion: {
       flex: 1,
     },
 
+    etiquetaCritica: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#1565C0',
+      letterSpacing: 0.6,
+      marginBottom: 2,
+    },
+
     nombre: {
-      fontSize: 18,
-      fontWeight: '700',
+      fontSize: 17,
+      fontWeight: '800',
+      color: '#17202A',
     },
 
     dato: {
-      marginTop: 6,
-      fontSize: 17,
-      fontWeight: '600',
+      marginTop: 5,
+      fontSize: 20,
+      fontWeight: '800',
+      color: '#0F4C81',
     },
 
     detalle: {
-      marginTop: 3,
-      fontSize: 14,
-      color: '#666666',
+      marginTop: 2,
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#667085',
     },
 
     pendiente: {
       marginTop: 4,
-      fontSize: 14,
-      color: '#777777',
+      fontSize: 12,
+      color: '#7A8490',
     },
 
     // ==================================================
-    // ALERTA ALERGIA
+    // RCP
+    // ==================================================
+
+    tarjetaRcp: {
+      borderLeftColor:
+        '#1565C0',
+      backgroundColor:
+        '#FCFEFF',
+    },
+
+    rcpFuenteBadge: {
+      alignSelf: 'flex-start',
+      backgroundColor:
+        '#E6F0FA',
+      borderRadius: 20,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      marginTop: 6,
+    },
+
+    rcpFuenteBadgeTexto: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#1565C0',
+    },
+
+    rcpBloquePrincipal: {
+      backgroundColor:
+        '#EDF5FC',
+      borderRadius: 10,
+      padding: 10,
+      marginTop: 9,
+      borderLeftWidth: 3,
+      borderLeftColor:
+        '#1565C0',
+    },
+
+    rcpDatoDestacado: {
+      fontSize: 21,
+      fontWeight: '800',
+      color: '#0F4C81',
+      marginBottom: 3,
+    },
+
+    rcpBloque: {
+      marginTop: 10,
+      paddingTop: 9,
+      borderTopWidth: 1,
+      borderTopColor:
+        '#E7EBEF',
+    },
+
+
+    rcpResumenEtiqueta: {
+      fontSize: 9,
+      fontWeight: '800',
+      letterSpacing: 0.5,
+      color: '#667085',
+      marginTop: 5,
+    },
+
+    rcpResumenSeparado: {
+      marginTop: 9,
+    },
+
+    rcpResumenTexto: {
+      fontSize: 11,
+      lineHeight: 16,
+      fontWeight: '700',
+      color: '#344054',
+      marginTop: 2,
+    },
+
+    rcpBotonDetalles: {
+      marginTop: 9,
+      borderWidth: 1,
+      borderColor:
+        '#BFD3E5',
+      backgroundColor:
+        '#F4F9FE',
+      borderRadius: 9,
+      paddingVertical: 9,
+      paddingHorizontal: 10,
+      alignItems: 'center',
+    },
+
+    rcpBotonDetallesTexto: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#0F4C81',
+      letterSpacing: 0.2,
+    },
+
+    rcpDetallesExpandibles: {
+      marginTop: 2,
+    },
+
+    rcpSubtitulo: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: '#344054',
+      marginBottom: 3,
+    },
+
+    rcpDetalle: {
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#59636E',
+      marginTop: 2,
+    },
+
+    rcpAdvertencia: {
+      backgroundColor:
+        '#FFF8E7',
+      borderRadius: 8,
+      padding: 8,
+      marginTop: 10,
+      borderLeftWidth: 3,
+      borderLeftColor:
+        '#D8A600',
+    },
+
+    rcpAdvertenciaTexto: {
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#7A5700',
+      fontWeight: '600',
+    },
+
+    rcpReferencia: {
+      fontSize: 9,
+      lineHeight: 14,
+      color: '#8A939D',
+      marginTop: 8,
+    },
+
+    // ==================================================
+    // GUÍA CLÍNICA
+    // ==================================================
+
+    guiaClinica: {
+      backgroundColor:
+        '#F3F8FC',
+      borderRadius: 10,
+      padding: 9,
+      marginTop: 10,
+      borderLeftWidth: 3,
+      borderLeftColor:
+        '#7AA7CF',
+    },
+
+    guiaClinicaTitulo: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: '#0F4C81',
+      marginBottom: 2,
+    },
+
+    guiaClinicaSubtitulo: {
+      fontSize: 10,
+      fontWeight: '800',
+      color: '#1565C0',
+      marginTop: 7,
+    },
+
+    guiaClinicaTexto: {
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#4B5563',
+      marginTop: 2,
+    },
+
+    guiaClinicaTextoDestacado: {
+      fontSize: 17,
+      lineHeight: 20,
+      fontWeight: '800',
+      color: '#0F4C81',
+      marginTop: 2,
+    },
+
+    fuenteClinica: {
+      fontSize: 9,
+      lineHeight: 14,
+      color: '#8A939D',
+      marginTop: 7,
+    },
+
+    secuenciaEtiqueta: {
+      fontSize: 9,
+      fontWeight: '800',
+      letterSpacing: 0.6,
+      color: '#667085',
+      marginTop: 9,
+    },
+
+    // ==================================================
+    // ALERTAS
     // ==================================================
 
     alertaAlergia: {
       backgroundColor:
-        '#FDECEC',
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor:
-        '#F5B7B1',
-      padding: 12,
-      marginTop: 10,
-      marginBottom: 5,
+        '#FFF1F0',
+      borderRadius: 9,
+      borderLeftWidth: 3,
+      borderLeftColor:
+        '#B42318',
+      padding: 9,
+      marginTop: 7,
+      marginBottom: 3,
     },
 
     alertaAlergiaTitulo: {
-      fontSize: 14,
-      fontWeight: '700',
-      color: '#842029',
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#9A2C25',
     },
 
     alertaAlergiaTexto: {
-      fontSize: 13,
-      lineHeight: 18,
-      color: '#842029',
-      marginTop: 4,
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#9A2C25',
+      marginTop: 2,
     },
 
     // ==================================================
-    // VÍA IV / IO
+    // VÍAS
     // ==================================================
 
     viaPrincipal: {
       alignSelf: 'flex-start',
       backgroundColor:
-        '#E8F1FB',
-      borderRadius: 8,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      marginTop: 8,
-      marginBottom: 3,
+        '#E6F0FA',
+      borderRadius: 20,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      marginTop: 5,
+      marginBottom: 1,
     },
 
     viaPrincipalTexto: {
-      fontSize: 12,
-      fontWeight: '700',
+      fontSize: 9,
+      fontWeight: '800',
       color: '#1565C0',
     },
-
-    // ==================================================
-    // VÍA TET
-    // ==================================================
 
     viaTet: {
       alignSelf: 'flex-start',
       backgroundColor:
-        '#FFF3CD',
-      borderRadius: 8,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      marginTop: 8,
-      marginBottom: 3,
+        '#FFF1C7',
+      borderRadius: 20,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      marginTop: 5,
+      marginBottom: 1,
     },
 
     viaTetTexto: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: '#664D03',
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#7A5700',
     },
 
     advertenciaTet: {
       backgroundColor:
-        '#FFF3CD',
+        '#FFF8E7',
       borderRadius: 8,
-      padding: 10,
-      marginTop: 12,
+      padding: 8,
+      marginTop: 8,
+      borderLeftWidth: 3,
+      borderLeftColor:
+        '#D8A600',
     },
 
     advertenciaTetTexto: {
-      fontSize: 13,
-      lineHeight: 18,
-      color: '#664D03',
-      fontWeight: '600',
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#7A5700',
+      fontWeight: '700',
+    },
+
+    // ==================================================
+    // ACCESOS RÁPIDOS (compatibilidad)
+    // ==================================================
+
+    accesosRapidosContainer: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 16,
+      padding: 13,
+      marginBottom: 16,
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
+    },
+
+    accesosRapidosEncabezado: {
+      marginBottom: 9,
+    },
+
+    accesosRapidosTitulo: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: '#17202A',
+    },
+
+    accesosRapidosDescripcion: {
+      fontSize: 10,
+      color: '#667085',
+      marginTop: 2,
+    },
+
+    accesosRapidosGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+
+    botonAccesoRapido: {
+      width: '48.5%',
+      minHeight: 44,
+      borderWidth: 1,
+      borderColor:
+        '#C8D6E5',
+      borderRadius: 10,
+      paddingHorizontal: 8,
+      paddingVertical: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor:
+        '#FFFFFF',
+    },
+
+    botonAccesoRapidoPrincipal: {
+      backgroundColor:
+        '#0F4C81',
+      borderColor:
+        '#0F4C81',
+    },
+
+    textoAccesoRapido: {
+      color: '#344054',
+      textAlign: 'center',
+      fontWeight: '700',
+      fontSize: 10,
+    },
+
+    textoAccesoRapidoPrincipal: {
+      color: '#FFFFFF',
+      textAlign: 'center',
+      fontWeight: '800',
+      fontSize: 10,
     },
 
     // ==================================================
     // BOTONES
     // ==================================================
 
-    botonEquipamiento: {
-      marginTop: 24,
-      backgroundColor:
-        '#1565C0',
-      borderRadius: 12,
-      paddingVertical: 15,
-    },
-
-    textoEquipamiento: {
-      color: '#FFFFFF',
-      textAlign: 'center',
-      fontWeight: '700',
-      fontSize: 16,
-    },
-
-    botonMedicamentos: {
-      marginTop: 12,
-      backgroundColor:
-        '#FFFFFF',
-      borderWidth: 1,
-      borderColor:
-        '#1565C0',
-      borderRadius: 12,
-      paddingVertical: 15,
-    },
-
-    textoMedicamentos: {
-      color: '#1565C0',
-      textAlign: 'center',
-      fontWeight: '700',
-      fontSize: 16,
-    },
-
-    botonInfusiones: {
-      marginTop: 12,
-      backgroundColor:
-        '#FFFFFF',
-      borderWidth: 1,
-      borderColor:
-        '#1565C0',
-      borderRadius: 12,
-      paddingVertical: 15,
-    },
-
-    textoInfusiones: {
-      color: '#1565C0',
-      textAlign: 'center',
-      fontWeight: '700',
-      fontSize: 16,
-    },
 
     botonVolver: {
-      marginTop: 24,
+      marginTop: 10,
       borderWidth: 1,
       borderColor:
-        '#1565C0',
+        '#C8D6E5',
       borderRadius: 12,
-      paddingVertical: 15,
+      paddingVertical: 13,
     },
 
     textoVolver: {
-      color: '#1565C0',
+      color: '#344054',
       textAlign: 'center',
       fontWeight: '700',
-      fontSize: 16,
+      fontSize: 13,
     },
   });

@@ -1,5 +1,4 @@
 import {
-  router,
   useLocalSearchParams,
 } from 'expo-router';
 
@@ -8,6 +7,8 @@ import {
 } from 'react';
 
 import {
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -39,6 +40,9 @@ import PesoPacienteBanner
 import PesoInvalidoScreen
   from '@/components/PesoInvalidoScreen';
 
+import AccesosRapidosReanimacion
+  from '@/components/AccesosRapidosReanimacion';
+
 import {
   obtenerPesoDesdeParametro,
 } from '@/domain/patient/routeWeight';
@@ -62,6 +66,10 @@ export default function InfusionesScreen() {
       peso?: string | string[];
       origenPeso?: OrigenPeso;
       alergias?: string | string[];
+      fuentePeso?: string | string[];
+      moduloEquipamiento?: string | string[];
+      moduloMedicamentos?: string | string[];
+      moduloInfusiones?: string | string[];
     }>();
 
   // ==================================================
@@ -81,6 +89,43 @@ export default function InfusionesScreen() {
     OrigenPeso =
       parametros.origenPeso ??
       'medido';
+
+  const fuentePeso =
+    Array.isArray(
+      parametros.fuentePeso
+    )
+      ? parametros.fuentePeso[0]
+      : parametros.fuentePeso;
+
+  const moduloEquipamientoVisitado =
+    (
+      Array.isArray(
+        parametros.moduloEquipamiento
+      )
+        ? parametros.moduloEquipamiento[0]
+        : parametros.moduloEquipamiento
+    ) ===
+    '1';
+
+  const moduloMedicamentosVisitado =
+    (
+      Array.isArray(
+        parametros.moduloMedicamentos
+      )
+        ? parametros.moduloMedicamentos[0]
+        : parametros.moduloMedicamentos
+    ) ===
+    '1';
+
+  const moduloInfusionesVisitado =
+    (
+      Array.isArray(
+        parametros.moduloInfusiones
+      )
+        ? parametros.moduloInfusiones[0]
+        : parametros.moduloInfusiones
+    ) ===
+    '1';
 
   // ==================================================
   // ALERGIAS
@@ -149,24 +194,68 @@ export default function InfusionesScreen() {
       }
     >
 
+      <KeyboardAvoidingView
+        style={
+          styles.keyboardAvoiding
+        }
+        behavior={
+          Platform.OS === 'ios'
+            ? 'padding'
+            : 'height'
+        }
+        keyboardVerticalOffset={
+          0
+        }
+      >
+
       <ScrollView
         contentContainerStyle={
           styles.contenido
         }
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={
+          Platform.OS === 'ios'
+            ? 'interactive'
+            : 'on-drag'
+        }
+        showsVerticalScrollIndicator={
+          false
+        }
       >
 
         {/* ======================================== */}
         {/* TÍTULO */}
         {/* ======================================== */}
 
-        <Text
+        <View
           style={
-            styles.titulo
+            styles.headerClinico
           }
         >
-          Infusiones continuas
-        </Text>
+          <Text
+            style={
+              styles.contextoTitulo
+            }
+          >
+            SOPORTE CLÍNICO
+          </Text>
+
+          <Text
+            style={
+              styles.titulo
+            }
+          >
+            Infusiones continuas
+          </Text>
+
+          <Text
+            style={
+              styles.subtitulo
+            }
+          >
+            Preparaciones y velocidades calculadas según el peso del paciente.
+          </Text>
+        </View>
 
         {/* ======================================== */}
         {/* PESO */}
@@ -178,6 +267,34 @@ export default function InfusionesScreen() {
           }
           origenPeso={
             origenPeso
+          }
+        />
+
+        <AccesosRapidosReanimacion
+          peso={
+            peso
+          }
+          origenPeso={
+            origenPeso
+          }
+          alergias={
+            alergias
+          }
+          moduloActivo="infusiones"
+          fuentePeso={
+            fuentePeso
+          }
+          moduloEquipamientoVisitado={
+            moduloEquipamientoVisitado ||
+            false
+          }
+          moduloMedicamentosVisitado={
+            moduloMedicamentosVisitado ||
+            false
+          }
+          moduloInfusionesVisitado={
+            moduloInfusionesVisitado ||
+            true
           }
         />
 
@@ -206,9 +323,7 @@ export default function InfusionesScreen() {
                 styles.alergiasDescripcion
               }
             >
-              Las infusiones que coincidan
-              con una alergia declarada
-              serán destacadas.
+              Se destacarán coincidencias directas con alergias registradas.
             </Text>
 
             {alergias.map(
@@ -235,10 +350,7 @@ export default function InfusionesScreen() {
                 styles.alergiasNota
               }
             >
-              La aplicación no infiere
-              alergias cruzadas ni
-              recomienda medicamentos
-              alternativos.
+              No se infieren alergias cruzadas ni alternativas terapéuticas.
             </Text>
 
           </View>
@@ -247,6 +359,28 @@ export default function InfusionesScreen() {
         {/* ======================================== */}
         {/* BUSCADOR */}
         {/* ======================================== */}
+
+        <View
+          style={
+            styles.buscadorEncabezado
+          }
+        >
+          <Text
+            style={
+              styles.buscadorTitulo
+            }
+          >
+            Buscar infusión
+          </Text>
+
+          <Text
+            style={
+              styles.buscadorDescripcion
+            }
+          >
+            Filtra rápidamente la lista por nombre.
+          </Text>
+        </View>
 
         <TextInput
           style={
@@ -270,10 +404,7 @@ export default function InfusionesScreen() {
             styles.descripcion
           }
         >
-          Los valores se calculan a
-          partir del peso ingresado y de
-          las reglas registradas en la
-          Hoja de PARO vigente.
+          Valores calculados según el peso y las reglas registradas en la Hoja de PARO.
         </Text>
 
         {/* ======================================== */}
@@ -331,26 +462,11 @@ export default function InfusionesScreen() {
         {/* VOLVER */}
         {/* ======================================== */}
 
-        <Pressable
-          style={
-            styles.botonVolver
-          }
-          onPress={() =>
-            router.back()
-          }
-        >
-
-          <Text
-            style={
-              styles.textoBotonVolver
-            }
-          >
-            VOLVER A REANIMACIÓN
-          </Text>
-
-        </Pressable>
+        
 
       </ScrollView>
+
+      </KeyboardAvoidingView>
 
     </SafeAreaView>
   );
@@ -776,23 +892,52 @@ const styles =
     container: {
       flex: 1,
       backgroundColor:
-        '#F5F7FA',
+        '#EEF2F6',
+    },
+
+    keyboardAvoiding: {
+      flex: 1,
     },
 
     contenido: {
-      padding: 24,
-      paddingTop: 60,
-      paddingBottom: 40,
+      paddingHorizontal: 18,
+      paddingTop: 28,
+      paddingBottom: 120,
     },
 
     // ==================================================
-    // TÍTULO
+    // ENCABEZADO
     // ==================================================
 
+    headerClinico: {
+      backgroundColor:
+        '#0F4C81',
+      borderRadius: 18,
+      paddingHorizontal: 18,
+      paddingVertical: 18,
+      marginBottom: 14,
+    },
+
+    contextoTitulo: {
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 1.4,
+      color: '#CFE4F7',
+      marginBottom: 5,
+    },
+
     titulo: {
-      fontSize: 28,
-      fontWeight: '700',
-      marginBottom: 20,
+      fontSize: 27,
+      fontWeight: '800',
+      color: '#FFFFFF',
+      marginBottom: 5,
+    },
+
+    subtitulo: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: '#DCEAF6',
+      maxWidth: '92%',
     },
 
     // ==================================================
@@ -801,58 +946,80 @@ const styles =
 
     alergiasContainer: {
       backgroundColor:
-        '#FDECEC',
+        '#FFF7F6',
       borderWidth: 1,
       borderColor:
-        '#F5B7B1',
-      borderRadius: 12,
-      padding: 16,
-      marginBottom: 20,
+        '#ECC9C5',
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#B42318',
+      borderRadius: 14,
+      padding: 13,
+      marginBottom: 16,
     },
 
     alergiasTitulo: {
-      fontSize: 17,
-      fontWeight: '700',
-      color: '#842029',
+      fontSize: 14,
+      fontWeight: '800',
+      color: '#9A2C25',
     },
 
     alergiasDescripcion: {
-      fontSize: 13,
-      lineHeight: 19,
-      color: '#842029',
-      marginTop: 5,
-      marginBottom: 7,
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#9A2C25',
+      marginTop: 3,
+      marginBottom: 5,
     },
 
     alergiaNombre: {
-      fontSize: 15,
-      fontWeight: '700',
-      color: '#842029',
-      marginTop: 3,
+      fontSize: 13,
+      fontWeight: '800',
+      color: '#9A2C25',
+      marginTop: 2,
     },
 
     alergiasNota: {
-      fontSize: 12,
-      lineHeight: 17,
-      color: '#842029',
-      marginTop: 10,
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#A14C45',
+      marginTop: 7,
     },
 
     // ==================================================
     // BUSCADOR
     // ==================================================
 
+    buscadorEncabezado: {
+      marginTop: 2,
+      marginBottom: 8,
+    },
+
+    buscadorTitulo: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: '#17202A',
+    },
+
+    buscadorDescripcion: {
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#667085',
+      marginTop: 2,
+    },
+
     buscador: {
       backgroundColor:
         '#FFFFFF',
       borderWidth: 1,
       borderColor:
-        '#B8C0CC',
+        '#D2DCE6',
       borderRadius: 12,
-      paddingHorizontal: 16,
-      paddingVertical: 13,
-      fontSize: 16,
-      marginBottom: 16,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 14,
+      color: '#17202A',
+      marginBottom: 12,
     },
 
     // ==================================================
@@ -860,10 +1027,11 @@ const styles =
     // ==================================================
 
     descripcion: {
-      fontSize: 14,
-      lineHeight: 20,
-      color: '#666666',
-      marginBottom: 22,
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#667085',
+      marginBottom: 14,
+      paddingHorizontal: 2,
     },
 
     // ==================================================
@@ -873,15 +1041,26 @@ const styles =
     tarjeta: {
       backgroundColor:
         '#FFFFFF',
-      borderRadius: 14,
-      padding: 18,
-      marginBottom: 14,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#6A9BC4',
     },
 
     tarjetaConAlergia: {
-      borderWidth: 2,
+      borderWidth: 1,
+      borderLeftWidth: 5,
       borderColor:
-        '#B00020',
+        '#EDC5C1',
+      borderLeftColor:
+        '#B42318',
+      backgroundColor:
+        '#FFF9F8',
     },
 
     encabezadoTarjeta: {
@@ -889,18 +1068,21 @@ const styles =
       alignItems: 'center',
       justifyContent:
         'space-between',
-      marginBottom: 12,
+      marginBottom: 9,
+      gap: 8,
     },
 
     nombre: {
-      fontSize: 20,
-      fontWeight: '700',
+      fontSize: 17,
+      fontWeight: '800',
+      color: '#17202A',
       flex: 1,
     },
 
     estadosContainer: {
       flexDirection: 'row',
       alignItems: 'center',
+      gap: 5,
     },
 
     // ==================================================
@@ -908,16 +1090,25 @@ const styles =
     // ==================================================
 
     estadoBloqueado: {
-      fontSize: 11,
-      fontWeight: '700',
-      marginLeft: 10,
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#7A5700',
+      backgroundColor:
+        '#FFF1C7',
+      borderRadius: 20,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
     },
 
     estadoInformativo: {
-      fontSize: 11,
-      fontWeight: '700',
-      color: '#666666',
-      marginLeft: 10,
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#1565C0',
+      backgroundColor:
+        '#E6F0FA',
+      borderRadius: 20,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
     },
 
     // ==================================================
@@ -926,34 +1117,34 @@ const styles =
 
     alertaAlergia: {
       backgroundColor:
-        '#FDECEC',
-      borderWidth: 1,
-      borderColor:
-        '#F5B7B1',
-      borderRadius: 10,
-      padding: 12,
-      marginBottom: 12,
+        '#FFF1F0',
+      borderRadius: 9,
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#B42318',
+      padding: 9,
+      marginBottom: 9,
     },
 
     alertaAlergiaTitulo: {
-      fontSize: 14,
-      fontWeight: '700',
-      color: '#842029',
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#9A2C25',
     },
 
     alertaAlergiaTexto: {
-      fontSize: 13,
-      lineHeight: 18,
-      color: '#842029',
-      marginTop: 4,
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#9A2C25',
+      marginTop: 2,
     },
 
     alertaAlergiaDetalle: {
-      fontSize: 12,
-      lineHeight: 17,
-      fontWeight: '700',
-      color: '#842029',
-      marginTop: 5,
+      fontSize: 10,
+      lineHeight: 15,
+      fontWeight: '800',
+      color: '#9A2C25',
+      marginTop: 3,
     },
 
     // ==================================================
@@ -965,26 +1156,34 @@ const styles =
       justifyContent:
         'space-between',
       alignItems: 'flex-start',
-      paddingVertical: 7,
+      paddingVertical: 6,
+      borderBottomWidth: 1,
+      borderBottomColor:
+        '#EEF2F6',
     },
 
     nombreDato: {
-      fontSize: 15,
-      color: '#666666',
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#667085',
       flex: 1,
-      paddingRight: 15,
+      paddingRight: 12,
     },
 
     valorDato: {
-      fontSize: 15,
-      fontWeight: '600',
+      fontSize: 12,
+      lineHeight: 16,
+      fontWeight: '700',
+      color: '#344054',
       textAlign: 'right',
       flex: 1,
     },
 
     valorDestacado: {
       fontSize: 17,
-      fontWeight: '700',
+      lineHeight: 20,
+      fontWeight: '800',
+      color: '#0F4C81',
       textAlign: 'right',
       flex: 1,
     },
@@ -994,10 +1193,10 @@ const styles =
     // ==================================================
 
     observacion: {
-      fontSize: 13,
-      lineHeight: 18,
-      color: '#666666',
-      marginTop: 12,
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#7A8490',
+      marginTop: 9,
     },
 
     // ==================================================
@@ -1005,13 +1204,20 @@ const styles =
     // ==================================================
 
     advertenciaBloqueada: {
-      paddingVertical: 10,
-      marginBottom: 6,
+      backgroundColor:
+        '#FFF8E7',
+      borderRadius: 9,
+      padding: 9,
+      marginBottom: 7,
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#D8A600',
     },
 
     textoAdvertencia: {
-      fontSize: 14,
-      fontWeight: '700',
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#7A5700',
     },
 
     // ==================================================
@@ -1021,33 +1227,21 @@ const styles =
     sinResultados: {
       backgroundColor:
         '#FFFFFF',
-      borderRadius: 12,
-      padding: 20,
+      borderRadius: 14,
+      padding: 15,
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
     },
 
     sinResultadosTexto: {
-      fontSize: 16,
+      fontSize: 12,
       textAlign: 'center',
-      color: '#666666',
+      color: '#667085',
     },
 
     // ==================================================
     // VOLVER
     // ==================================================
 
-    botonVolver: {
-      borderWidth: 1,
-      borderColor:
-        '#1565C0',
-      borderRadius: 12,
-      paddingVertical: 15,
-      marginTop: 24,
-    },
-
-    textoBotonVolver: {
-      color: '#1565C0',
-      textAlign: 'center',
-      fontWeight: '700',
-      fontSize: 16,
-    },
   });

@@ -1,5 +1,4 @@
 import {
-  router,
   useLocalSearchParams,
 } from 'expo-router';
 
@@ -22,9 +21,16 @@ import PesoPacienteBanner
 import PesoInvalidoScreen
   from '@/components/PesoInvalidoScreen';
 
+import AccesosRapidosReanimacion
+  from '@/components/AccesosRapidosReanimacion';
+
 import {
   obtenerPesoDesdeParametro,
 } from '@/domain/patient/routeWeight';
+
+import {
+  deserializarAlergias,
+} from '@/domain/patient/allergies';
 
 import type {
   OrigenPeso,
@@ -44,6 +50,11 @@ export default function EquipamientoScreen() {
     useLocalSearchParams<{
       peso?: string | string[];
       origenPeso?: OrigenPeso;
+      alergias?: string | string[];
+      fuentePeso?: string | string[];
+      moduloEquipamiento?: string | string[];
+      moduloMedicamentos?: string | string[];
+      moduloInfusiones?: string | string[];
     }>();
 
   // ------------------------------------------------
@@ -64,6 +75,56 @@ export default function EquipamientoScreen() {
       parametros.origenPeso ??
       'medido';
 
+  // ------------------------------------------------
+  // ALERGIAS
+  // ------------------------------------------------
+
+  const alergias =
+    deserializarAlergias(
+      parametros.alergias
+    );
+
+  // ------------------------------------------------
+  // FUENTE DEL PESO
+  // ------------------------------------------------
+
+  const fuentePeso =
+    Array.isArray(
+      parametros.fuentePeso
+    )
+      ? parametros.fuentePeso[0]
+      : parametros.fuentePeso;
+
+  const moduloEquipamientoVisitado =
+    (
+      Array.isArray(
+        parametros.moduloEquipamiento
+      )
+        ? parametros.moduloEquipamiento[0]
+        : parametros.moduloEquipamiento
+    ) ===
+    '1';
+
+  const moduloMedicamentosVisitado =
+    (
+      Array.isArray(
+        parametros.moduloMedicamentos
+      )
+        ? parametros.moduloMedicamentos[0]
+        : parametros.moduloMedicamentos
+    ) ===
+    '1';
+
+  const moduloInfusionesVisitado =
+    (
+      Array.isArray(
+        parametros.moduloInfusiones
+      )
+        ? parametros.moduloInfusiones[0]
+        : parametros.moduloInfusiones
+    ) ===
+    '1';
+
   // ==================================================
   // PROTECCIÓN ANTE PESO INVÁLIDO
   // ==================================================
@@ -79,10 +140,6 @@ export default function EquipamientoScreen() {
   // ==================================================
   // OBTENER EQUIPAMIENTO
   // ==================================================
-
-  // Este cálculo se ejecuta solamente
-  // después de comprobar que el peso
-  // es un número válido mayor que cero.
 
   const equipamiento =
     obtenerEquipamiento(
@@ -110,13 +167,35 @@ export default function EquipamientoScreen() {
         {/* TÍTULO */}
         {/* ======================================== */}
 
-        <Text
+        <View
           style={
-            styles.titulo
+            styles.headerClinico
           }
         >
-          Equipamiento
-        </Text>
+          <Text
+            style={
+              styles.contextoTitulo
+            }
+          >
+            SOPORTE CLÍNICO
+          </Text>
+
+          <Text
+            style={
+              styles.titulo
+            }
+          >
+            Equipamiento
+          </Text>
+
+          <Text
+            style={
+              styles.subtitulo
+            }
+          >
+            Referencias de equipamiento según el peso del paciente.
+          </Text>
+        </View>
 
         {/* ======================================== */}
         {/* PESO DEL PACIENTE */}
@@ -128,6 +207,38 @@ export default function EquipamientoScreen() {
           }
           origenPeso={
             origenPeso
+          }
+        />
+
+        {/* ======================================== */}
+        {/* ACCESOS RÁPIDOS */}
+        {/* ======================================== */}
+
+        <AccesosRapidosReanimacion
+          peso={
+            peso
+          }
+          origenPeso={
+            origenPeso
+          }
+          alergias={
+            alergias
+          }
+          moduloActivo="equipamiento"
+          fuentePeso={
+            fuentePeso
+          }
+          moduloEquipamientoVisitado={
+            moduloEquipamientoVisitado ||
+            true
+          }
+          moduloMedicamentosVisitado={
+            moduloMedicamentosVisitado ||
+            false
+          }
+          moduloInfusionesVisitado={
+            moduloInfusionesVisitado ||
+            false
           }
         />
 
@@ -162,32 +273,63 @@ export default function EquipamientoScreen() {
 
           <>
 
-            <Text
+            <View
               style={
-                styles.referencia
+                styles.referenciaContainer
               }
             >
-              Referencia utilizada:{' '}
-              {
-                equipamiento.pesoReferencia
-              }{' '}
-              kg
-            </Text>
+              <View
+                style={
+                  styles.referenciaBloque
+                }
+              >
+                <Text
+                  style={
+                    styles.referenciaEtiqueta
+                  }
+                >
+                  PESO DE REFERENCIA
+                </Text>
 
-            <Text
-              style={
-                styles.edad
-              }
-            >
-              Edad de referencia:{' '}
-              {
-                equipamiento.edadReferencia
-              }
-            </Text>
+                <Text
+                  style={
+                    styles.referenciaValor
+                  }
+                >
+                  {
+                    equipamiento.pesoReferencia
+                  } kg
+                </Text>
+              </View>
 
-            {/* ------------------------------------ */}
-            {/* TUBO ENDOTRAQUEAL */}
-            {/* ------------------------------------ */}
+              <View
+                style={
+                  styles.referenciaBloque
+                }
+              >
+                <Text
+                  style={
+                    styles.referenciaEtiqueta
+                  }
+                >
+                  EDAD DE REFERENCIA
+                </Text>
+
+                <Text
+                  style={
+                    styles.edad
+                  }
+                >
+                  {
+                    formatearEdadReferencia(
+                      String(
+                        equipamiento.edadReferencia
+                      )
+                    )
+                  }
+                </Text>
+              </View>
+            </View>
 
             <Dato
               nombre="Tubo endotraqueal (TET)"
@@ -196,20 +338,12 @@ export default function EquipamientoScreen() {
               }
             />
 
-            {/* ------------------------------------ */}
-            {/* DISTANCIA LABIO */}
-            {/* ------------------------------------ */}
-
             <Dato
               nombre="Distancia labio"
               valor={
                 equipamiento.distanciaLabio
               }
             />
-
-            {/* ------------------------------------ */}
-            {/* DISTANCIA NARIZ */}
-            {/* ------------------------------------ */}
 
             <Dato
               nombre="Distancia nariz"
@@ -218,20 +352,12 @@ export default function EquipamientoScreen() {
               }
             />
 
-            {/* ------------------------------------ */}
-            {/* HOJA DE LARINGOSCOPIO */}
-            {/* ------------------------------------ */}
-
             <Dato
               nombre="Hoja de laringoscopio"
               valor={
                 equipamiento.hojaLaringoscopio
               }
             />
-
-            {/* ------------------------------------ */}
-            {/* SONDA DE ASPIRACIÓN */}
-            {/* ------------------------------------ */}
 
             <Dato
               nombre="Sonda de aspiración"
@@ -240,10 +366,6 @@ export default function EquipamientoScreen() {
               }
             />
 
-            {/* ------------------------------------ */}
-            {/* SNG */}
-            {/* ------------------------------------ */}
-
             <Dato
               nombre="SNG"
               valor={
@@ -251,20 +373,12 @@ export default function EquipamientoScreen() {
               }
             />
 
-            {/* ------------------------------------ */}
-            {/* SONDA FOLEY */}
-            {/* ------------------------------------ */}
-
             <Dato
               nombre="Sonda Foley"
               valor={
                 equipamiento.sondaFoley
               }
             />
-
-            {/* ------------------------------------ */}
-            {/* SONDA PLEURAL */}
-            {/* ------------------------------------ */}
 
             <Dato
               nombre="Sonda pleural"
@@ -280,29 +394,42 @@ export default function EquipamientoScreen() {
         {/* VOLVER */}
         {/* ======================================== */}
 
-        <Pressable
-          style={
-            styles.botonVolver
-          }
-          onPress={() =>
-            router.back()
-          }
-        >
-
-          <Text
-            style={
-              styles.textoBotonVolver
-            }
-          >
-            VOLVER A REANIMACIÓN
-          </Text>
-
-        </Pressable>
+        
 
       </ScrollView>
 
     </SafeAreaView>
   );
+}
+
+// ==================================================
+// EDAD DE REFERENCIA LEGIBLE
+// ==================================================
+
+function formatearEdadReferencia(
+  edadReferencia: string
+): string {
+
+  const edadNormalizada =
+    edadReferencia
+      .trim()
+      .toUpperCase();
+
+  if (
+    edadNormalizada ===
+    'RNPT'
+  ) {
+    return 'Recién nacido pretérmino';
+  }
+
+  if (
+    edadNormalizada ===
+    'RNT'
+  ) {
+    return 'Recién nacido de término';
+  }
+
+  return edadReferencia;
 }
 
 // ==================================================
@@ -321,9 +448,10 @@ function Dato({
 
   return (
     <View
-      style={
-        styles.tarjeta
-      }
+      style={[
+        styles.tarjeta,
+        styles.tarjetaEquipo,
+      ]}
     >
 
       <Text
@@ -334,13 +462,27 @@ function Dato({
         {nombre}
       </Text>
 
-      <Text
+      <View
         style={
-          styles.valorDato
+          styles.medidaContainer
         }
       >
-        {valor}
-      </Text>
+        <Text
+          style={
+            styles.medidaEtiqueta
+          }
+        >
+          MEDIDA / TAMAÑO
+        </Text>
+
+        <Text
+          style={
+            styles.valorDato
+          }
+        >
+          {valor}
+        </Text>
+      </View>
 
     </View>
   );
@@ -356,97 +498,409 @@ const styles =
     container: {
       flex: 1,
       backgroundColor:
-        '#F5F7FA',
+        '#EEF2F6',
     },
 
     contenido: {
-      padding: 24,
-      paddingTop: 60,
+      paddingHorizontal: 18,
+      paddingTop: 28,
+      paddingBottom: 48,
+    },
+
+    // ==================================================
+    // ENCABEZADO
+    // ==================================================
+
+    headerClinico: {
+      backgroundColor:
+        '#0F4C81',
+      borderRadius: 18,
+      paddingHorizontal: 18,
+      paddingVertical: 18,
+      marginBottom: 14,
+    },
+
+    contextoTitulo: {
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 1.4,
+      color: '#CFE4F7',
+      marginBottom: 5,
     },
 
     titulo: {
-      fontSize: 28,
-      fontWeight: '700',
-      marginBottom: 24,
+      fontSize: 27,
+      fontWeight: '800',
+      color: '#FFFFFF',
+      marginBottom: 5,
     },
 
-    // ------------------------------------------------
-    // REFERENCIA
-    // ------------------------------------------------
+    subtitulo: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: '#DCEAF6',
+      maxWidth: '92%',
+    },
 
-    referencia: {
-      fontSize: 16,
-      fontWeight: '600',
-      marginTop: 8,
+    descripcion: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: '#667085',
+      marginBottom: 14,
+    },
+
+    // ==================================================
+    // SECCIONES
+    // ==================================================
+
+    seccionTitulo: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: '#17202A',
+      marginTop: 4,
+      marginBottom: 10,
+    },
+
+    seccionDescripcion: {
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#667085',
+      marginBottom: 10,
+    },
+
+    referenciaContainer: {
+      flexDirection: 'row',
+      gap: 8,
+      marginBottom: 12,
+    },
+
+    referenciaBloque: {
+      flex: 1,
+      backgroundColor:
+        '#F8FAFC',
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
+      borderRadius: 12,
+      paddingHorizontal: 10,
+      paddingVertical: 9,
+    },
+
+    referenciaEtiqueta: {
+      fontSize: 8,
+      fontWeight: '800',
+      letterSpacing: 0.5,
+      color: '#667085',
+      marginBottom: 3,
+    },
+
+    referenciaValor: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: '#0F4C81',
     },
 
     edad: {
-      fontSize: 15,
-      color: '#666666',
-      marginTop: 4,
-      marginBottom: 20,
+      fontSize: 12,
+      lineHeight: 16,
+      fontWeight: '700',
+      color: '#344054',
     },
 
-    // ------------------------------------------------
+    // ==================================================
     // TARJETAS
-    // ------------------------------------------------
+    // ==================================================
 
     tarjeta: {
       backgroundColor:
         '#FFFFFF',
-      padding: 18,
-      borderRadius: 12,
-      marginBottom: 12,
-      flexDirection: 'row',
-      justifyContent:
-        'space-between',
-      alignItems: 'center',
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#6A9BC4',
+    },
+
+    tarjetaEquipo: {
+      paddingVertical: 15,
+      paddingHorizontal: 14,
     },
 
     nombreDato: {
-      fontSize: 16,
-      flex: 1,
-      paddingRight: 15,
+      fontSize: 17,
+      lineHeight: 21,
+      fontWeight: '800',
+      color: '#17202A',
+      marginBottom: 9,
+    },
+
+    medidaContainer: {
+      backgroundColor:
+        '#EDF5FC',
+      borderRadius: 10,
+      paddingHorizontal: 11,
+      paddingVertical: 9,
+      borderLeftWidth: 3,
+      borderLeftColor:
+        '#1565C0',
+    },
+
+    medidaEtiqueta: {
+      fontSize: 8,
+      fontWeight: '800',
+      letterSpacing: 0.6,
+      color: '#667085',
+      marginBottom: 2,
     },
 
     valorDato: {
-      fontSize: 20,
-      fontWeight: '700',
+      fontSize: 27,
+      lineHeight: 31,
+      fontWeight: '800',
+      color: '#0F4C81',
     },
 
-    // ------------------------------------------------
-    // ADVERTENCIA
-    // ------------------------------------------------
+    tarjetaDestacada: {
+      borderLeftColor:
+        '#1565C0',
+      backgroundColor:
+        '#FCFEFF',
+    },
+
+    tarjetaAdvertencia: {
+      borderLeftColor:
+        '#D8A600',
+      backgroundColor:
+        '#FFFDF7',
+    },
+
+    encabezadoTarjeta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 5,
+    },
+
+    nombre: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: '#17202A',
+    },
+
+    valor: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: '#0F4C81',
+      marginTop: 4,
+    },
+
+    dato: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: '#0F4C81',
+      marginTop: 4,
+    },
+
+    detalle: {
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#667085',
+      marginTop: 3,
+    },
+
+    etiqueta: {
+      alignSelf: 'flex-start',
+      backgroundColor:
+        '#E6F0FA',
+      borderRadius: 20,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      marginTop: 5,
+    },
+
+    etiquetaTexto: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#1565C0',
+      letterSpacing: 0.4,
+    },
+
+    pendiente: {
+      fontSize: 12,
+      lineHeight: 17,
+      color: '#7A8490',
+      marginTop: 4,
+    },
+
+    // ==================================================
+    // PESO / BANNER
+    // ==================================================
+
+    pesoContainer: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
+      padding: 14,
+      marginBottom: 14,
+    },
+
+    pesoLabel: {
+      fontSize: 10,
+      fontWeight: '800',
+      color: '#667085',
+      letterSpacing: 0.5,
+    },
+
+    peso: {
+      fontSize: 30,
+      fontWeight: '800',
+      color: '#17202A',
+      marginTop: 2,
+    },
+
+    // ==================================================
+    // ALERTAS
+    // ==================================================
 
     advertencia: {
       backgroundColor:
-        '#FFFFFF',
-      padding: 20,
-      borderRadius: 12,
-      marginBottom: 20,
+        '#FFF8E7',
+      borderRadius: 10,
+      padding: 10,
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#D8A600',
+      marginBottom: 12,
     },
 
-    textoAdvertencia: {
-      fontSize: 16,
+    advertenciaTitulo: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#7A5700',
     },
 
-    // ------------------------------------------------
-    // VOLVER
-    // ------------------------------------------------
+    advertenciaTexto: {
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#7A5700',
+      marginTop: 2,
+    },
+
+    // ==================================================
+    // BOTONES
+    // ==================================================
 
     botonVolver: {
+      marginTop: 14,
       borderWidth: 1,
       borderColor:
-        '#1565C0',
+        '#C8D6E5',
       borderRadius: 12,
-      paddingVertical: 15,
-      marginTop: 16,
+      paddingVertical: 13,
+      backgroundColor:
+        '#FFFFFF',
     },
 
-    textoBotonVolver: {
-      color: '#1565C0',
+    textoVolver: {
+      color: '#344054',
       textAlign: 'center',
       fontWeight: '700',
+      fontSize: 13,
+    },
+
+    boton: {
+      borderRadius: 11,
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      backgroundColor:
+        '#0F4C81',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    botonTexto: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '800',
+      textAlign: 'center',
+    },
+
+    // ==================================================
+    // COMPATIBILIDAD CON ESTILOS EXISTENTES
+    // ==================================================
+
+    item: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#6A9BC4',
+    },
+
+    itemTitulo: {
       fontSize: 16,
+      fontWeight: '800',
+      color: '#17202A',
+    },
+
+    itemValor: {
+      fontSize: 21,
+      fontWeight: '800',
+      color: '#0F4C81',
+      marginTop: 4,
+    },
+
+    itemDetalle: {
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#667085',
+      marginTop: 3,
+    },
+
+    card: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#6A9BC4',
+    },
+
+    cardTitle: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: '#17202A',
+    },
+
+    cardValue: {
+      fontSize: 21,
+      fontWeight: '800',
+      color: '#0F4C81',
+      marginTop: 4,
+    },
+
+    cardDetail: {
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#667085',
+      marginTop: 3,
     },
   });

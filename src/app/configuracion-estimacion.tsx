@@ -1,34 +1,20 @@
-import {
-  router,
-  useFocusEffect,
-} from 'expo-router';
+import { router } from 'expo-router';
 
-import {
-  useSQLiteContext,
-} from 'expo-sqlite';
-
-import {
-  useCallback,
-  useState,
-} from 'react';
+import { useState } from 'react';
 
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 
-import * as DocumentPicker
-  from 'expo-document-picker';
-
-import * as FileSystem
-  from 'expo-file-system/legacy';
+import {
+  File,
+} from 'expo-file-system';
 
 import {
   leerPerfilDesdeExcel,
@@ -39,21 +25,28 @@ import {
 } from '@/domain/patient/weightEstimationProfile';
 
 import type {
-  PerfilEstimacionHospital,
   TablasPerfilHospital,
 } from '@/domain/patient/weightEstimationProfile';
 
 import {
-  activarPerfilHospital,
-  guardarPerfilHospital,
-  obtenerPerfilHospital,
-  obtenerTipoPerfilActivo,
-  restaurarPerfilOMS,
-} from '@/data/weightEstimation/weightEstimationProfileRepository';
+  eliminarPerfilHospitalActivo,
+  existePerfilHospitalActivo,
+  guardarPerfilHospitalActivo,
+  obtenerFuenteEstimacionActiva,
+  obtenerPerfilHospitalActivo,
+  usarFuenteHospital,
+  usarFuenteOMS,
+} from '@/domain/patient/weightEstimationSettings';
 
-import type {
-  TipoPerfilActivo,
-} from '@/data/weightEstimation/weightEstimationProfileRepository';
+
+// ==================================================
+// TIPOS
+// ==================================================
+
+type FuentePantalla =
+  | 'oms'
+  | 'institucional';
+
 
 // ==================================================
 // PANTALLA
@@ -62,11 +55,21 @@ import type {
 export default function ConfiguracionEstimacionScreen() {
 
   // ==================================================
-  // BASE DE DATOS
+  // FUENTE ACTIVA
   // ==================================================
 
-  const db =
-    useSQLiteContext();
+  const [
+    fuenteActiva,
+    setFuenteActiva,
+  ] =
+    useState<FuentePantalla>(
+      () =>
+        obtenerFuenteEstimacionActiva() ===
+        'hospital'
+          ? 'institucional'
+          : 'oms'
+    );
+
 
   // ==================================================
   // ARCHIVO
@@ -80,8 +83,9 @@ export default function ConfiguracionEstimacionScreen() {
       null
     );
 
+
   // ==================================================
-  // TABLAS IMPORTADAS
+  // TABLAS
   // ==================================================
 
   const [
@@ -90,53 +94,13 @@ export default function ConfiguracionEstimacionScreen() {
   ] =
     useState<
       TablasPerfilHospital | null
-    >(null);
-
-  // ==================================================
-  // PERFIL HOSPITAL GUARDADO
-  // ==================================================
-
-  const [
-    perfilGuardado,
-    setPerfilGuardado,
-  ] =
-    useState<
-      PerfilEstimacionHospital | null
-    >(null);
-
-  // ==================================================
-  // PERFIL ACTIVO
-  // ==================================================
-
-  const [
-    tipoPerfilActivo,
-    setTipoPerfilActivo,
-  ] =
-    useState<TipoPerfilActivo>(
-      'oms'
+    >(
+      () =>
+        obtenerPerfilHospitalActivo()
+          ?.tablas ??
+        null
     );
 
-  // ==================================================
-  // METADATOS
-  // ==================================================
-
-  const [
-    nombrePerfil,
-    setNombrePerfil,
-  ] =
-    useState('');
-
-  const [
-    fuentePerfil,
-    setFuentePerfil,
-  ] =
-    useState('');
-
-  const [
-    versionPerfil,
-    setVersionPerfil,
-  ] =
-    useState('');
 
   // ==================================================
   // ERRORES
@@ -146,91 +110,80 @@ export default function ConfiguracionEstimacionScreen() {
     errores,
     setErrores,
   ] =
-    useState<string[]>([]);
+    useState<string[]>(
+      []
+    );
+
 
   // ==================================================
-  // ESTADOS DE CARGA
+  // CARGANDO
   // ==================================================
 
   const [
     cargando,
     setCargando,
   ] =
-    useState(false);
-
-  const [
-    guardando,
-    setGuardando,
-  ] =
-    useState(false);
-
-  const [
-    procesandoPerfil,
-    setProcesandoPerfil,
-  ] =
-    useState(false);
-
-  // ==================================================
-  // CARGAR CONFIGURACIÓN
-  // ==================================================
-
-  const cargarConfiguracion =
-    useCallback(
-      async () => {
-
-        try {
-
-          const [
-            perfil,
-            tipoActivo,
-          ] =
-            await Promise.all([
-              obtenerPerfilHospital(
-                db
-              ),
-
-              obtenerTipoPerfilActivo(
-                db
-              ),
-            ]);
-
-          setPerfilGuardado(
-            perfil
-          );
-
-          setTipoPerfilActivo(
-            tipoActivo
-          );
-
-        } catch (error) {
-
-          console.error(
-            'Error cargando configuración de estimación:',
-            error
-          );
-        }
-      },
-      [
-        db,
-      ]
+    useState(
+      false
     );
 
+
   // ==================================================
-  // RECARGAR AL ENTRAR
+  // DISPONIBILIDAD
   // ==================================================
 
-  useFocusEffect(
-    useCallback(
-      () => {
+  const fuenteInstitucionalDisponible =
+    tablas !== null &&
+    existePerfilHospitalActivo();
 
-        void cargarConfiguracion();
 
-      },
-      [
-        cargarConfiguracion,
-      ]
-    )
-  );
+  // ==================================================
+  // SELECCIONAR FUENTE
+  // ==================================================
+
+  const seleccionarFuente =
+    (
+      fuente:
+        FuentePantalla
+    ) => {
+
+      // ------------------------------------------
+      // OMS
+      // ------------------------------------------
+
+      if (
+        fuente ===
+        'oms'
+      ) {
+
+        usarFuenteOMS();
+
+        setFuenteActiva(
+          'oms'
+        );
+
+        return;
+      }
+
+
+      // ------------------------------------------
+      // HOSPITAL
+      // ------------------------------------------
+
+      const activado =
+        usarFuenteHospital();
+
+      if (
+        !activado
+      ) {
+        return;
+      }
+
+      setFuenteActiva(
+        'institucional'
+      );
+    };
+
 
   // ==================================================
   // SELECCIONAR EXCEL
@@ -239,36 +192,39 @@ export default function ConfiguracionEstimacionScreen() {
   const seleccionarExcel =
     async () => {
 
-      let archivoTemporal:
-        string | null = null;
-
       try {
 
         setErrores(
           []
         );
 
-        setTablas(
-          null
+        setCargando(
+          true
         );
 
-        setNombreArchivo(
-          null
-        );
+
+        // ==========================================
+        // SELECTOR NATIVO
+        // ==========================================
 
         const resultado =
-          await DocumentPicker
-            .getDocumentAsync({
+          await File
+            .pickFileAsync({
 
-              type:
-                '*/*',
-
-              multiple:
+              multipleFiles:
                 false,
 
-              copyToCacheDirectory:
-                false,
+              mimeTypes: [
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'application/vnd.ms-excel',
+                'application/octet-stream',
+              ],
             });
+
+
+        // ------------------------------------------
+        // CANCELADO
+        // ------------------------------------------
 
         if (
           resultado.canceled
@@ -276,11 +232,16 @@ export default function ConfiguracionEstimacionScreen() {
           return;
         }
 
-        const asset =
-          resultado.assets[0];
+
+        // ------------------------------------------
+        // ARCHIVO
+        // ------------------------------------------
+
+        const archivo =
+          resultado.result;
 
         if (
-          !asset
+          !archivo
         ) {
 
           setErrores([
@@ -290,108 +251,94 @@ export default function ConfiguracionEstimacionScreen() {
           return;
         }
 
+
+        // ------------------------------------------
+        // NOMBRE
+        // ------------------------------------------
+
         const nombre =
-          asset.name ??
-          'archivo';
-
-        const nombreMinuscula =
-          nombre.toLowerCase();
-
-        const esExcel =
-          nombreMinuscula.endsWith(
-            '.xlsx'
-          ) ||
-          nombreMinuscula.endsWith(
-            '.xls'
-          );
+          archivo.name ||
+          'archivo.xlsx';
 
         setNombreArchivo(
           nombre
         );
 
-        if (
-          !esExcel
-        ) {
 
-          setErrores([
-            'El archivo seleccionado debe tener extensión .xlsx o .xls.',
-          ]);
+        // ==========================================
+        // VALIDAR TIPO
+        // ==========================================
 
-          return;
-        }
+        const nombreMinuscula =
+          nombre.toLowerCase();
 
-        const nombreSinExtension =
-          nombre.replace(
-            /\.(xlsx|xls)$/i,
-            ''
-          );
+        const tipoMime =
+          archivo.type
+            ?.toLowerCase() ??
+          '';
 
-        setNombrePerfil(
-          nombreSinExtension
-        );
-
-        setFuentePerfil(
-          ''
-        );
-
-        setVersionPerfil(
-          ''
-        );
-
-        setCargando(
-          true
-        );
-
-        const cacheDirectory =
-          FileSystem.cacheDirectory;
-
-        if (
-          cacheDirectory === null
-        ) {
-
-          setErrores([
-            'No fue posible acceder al almacenamiento temporal de la aplicación.',
-          ]);
-
-          return;
-        }
-
-        const extension =
+        const pareceExcel =
+          nombreMinuscula.endsWith(
+            '.xlsx'
+          ) ||
           nombreMinuscula.endsWith(
             '.xls'
-          )
-            ? '.xls'
-            : '.xlsx';
+          ) ||
+          tipoMime ===
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+          tipoMime ===
+            'application/vnd.ms-excel' ||
+          tipoMime ===
+            'application/octet-stream';
 
-        archivoTemporal =
-          `${cacheDirectory}perfil_estimacion_${Date.now()}${extension}`;
 
-        await FileSystem.copyAsync({
+        if (
+          !pareceExcel
+        ) {
 
-          from:
-            asset.uri,
+          setErrores([
+            'El archivo seleccionado no fue reconocido como un archivo Excel.',
+          ]);
 
-          to:
-            archivoTemporal,
-        });
+          return;
+        }
+
+
+        // ==========================================
+        // LEER COMO BASE64
+        // ==========================================
 
         const datosBase64 =
-          await FileSystem
-            .readAsStringAsync(
-              archivoTemporal,
-              {
-                encoding:
-                  FileSystem
-                    .EncodingType
-                    .Base64,
-              }
-            );
+          await archivo
+            .base64();
+
+
+        if (
+          !datosBase64 ||
+          datosBase64.length ===
+            0
+        ) {
+
+          throw new Error(
+            'El archivo seleccionado está vacío o no pudo ser leído.'
+          );
+        }
+
+
+        // ==========================================
+        // INTERPRETAR EXCEL
+        // ==========================================
 
         const lectura =
           leerPerfilDesdeExcel({
             base64:
               datosBase64,
           });
+
+
+        // ------------------------------------------
+        // EXCEL INVÁLIDO
+        // ------------------------------------------
 
         if (
           !lectura.valido
@@ -401,12 +348,69 @@ export default function ConfiguracionEstimacionScreen() {
             lectura.errores
           );
 
-          setTablas(
-            null
+          return;
+        }
+
+
+        // ==========================================
+        // CREAR PERFIL HOSPITAL
+        // ==========================================
+
+        const resultadoPerfil =
+          crearPerfilHospital({
+
+            id:
+              'hospital-regional-rancagua-demo',
+
+            nombre:
+              'Hospital Regional Rancagua — DEMO',
+
+            descripcion:
+              'Fuente institucional simulada para demostración del prototipo de estimación pediátrica.',
+
+            fuente:
+              'Hospital Regional Rancagua — DEMO',
+
+            version:
+              'Fuente simulada académica',
+
+            fechaImportacion:
+              new Date()
+                .toISOString(),
+
+            tablas:
+              lectura.tablas,
+          });
+
+
+        // ------------------------------------------
+        // PERFIL INVÁLIDO
+        // ------------------------------------------
+
+        if (
+          !resultadoPerfil.valido
+        ) {
+
+          setErrores(
+            resultadoPerfil.errores
           );
 
           return;
         }
+
+
+        // ==========================================
+        // GUARDAR PERFIL GLOBAL
+        // ==========================================
+
+        guardarPerfilHospitalActivo(
+          resultadoPerfil.perfil
+        );
+
+
+        // ------------------------------------------
+        // ACTUALIZAR PANTALLA
+        // ------------------------------------------
 
         setTablas(
           lectura.tablas
@@ -419,43 +423,21 @@ export default function ConfiguracionEstimacionScreen() {
       } catch (error) {
 
         console.error(
-          'Error importando perfil:',
+          'Error importando fuente de estimación:',
           error
         );
 
-        setTablas(
-          null
-        );
+        const mensajeError =
+          error instanceof Error
+            ? error.message
+            : 'Error desconocido';
 
         setErrores([
           'No fue posible leer el archivo seleccionado.',
+          `Detalle técnico: ${mensajeError}`,
         ]);
 
       } finally {
-
-        if (
-          archivoTemporal !==
-          null
-        ) {
-
-          try {
-
-            await FileSystem.deleteAsync(
-              archivoTemporal,
-              {
-                idempotent:
-                  true,
-              }
-            );
-
-          } catch (error) {
-
-            console.warn(
-              'No se pudo eliminar el archivo temporal:',
-              error
-            );
-          }
-        }
 
         setCargando(
           false
@@ -463,396 +445,15 @@ export default function ConfiguracionEstimacionScreen() {
       }
     };
 
-  // ==================================================
-  // GUARDAR PERFIL CONFIRMADO
-  // ==================================================
-
-  const guardarPerfilConfirmado =
-    async () => {
-
-      if (
-        tablas === null
-      ) {
-        return;
-      }
-
-      try {
-
-        setGuardando(
-          true
-        );
-
-        const resultado =
-          crearPerfilHospital({
-
-            id:
-              `hospital-${Date.now()}`,
-
-            nombre:
-              nombrePerfil.trim(),
-
-            descripcion:
-              nombreArchivo
-                ? `Importado desde ${nombreArchivo}`
-                : 'Perfil hospital importado',
-
-            fuente:
-              fuentePerfil.trim(),
-
-            version:
-              versionPerfil.trim(),
-
-            fechaImportacion:
-              new Date().toISOString(),
-
-            tablas,
-          });
-
-        if (
-          !resultado.valido
-        ) {
-
-          Alert.alert(
-            'Perfil inválido',
-            resultado.errores.join(
-              '\n'
-            )
-          );
-
-          return;
-        }
-
-        // ==================================================
-        // SEGURIDAD
-        // ==================================================
-        //
-        // Guardar o reemplazar un perfil NUNCA debe
-        // activarlo automáticamente.
-        //
-        // Por eso primero restauramos OMS.
-        // ==================================================
-
-        await restaurarPerfilOMS(
-          db
-        );
-
-        await guardarPerfilHospital(
-          db,
-          resultado.perfil
-        );
-
-        await cargarConfiguracion();
-
-        setNombreArchivo(
-          null
-        );
-
-        setTablas(
-          null
-        );
-
-        setErrores(
-          []
-        );
-
-        setNombrePerfil(
-          ''
-        );
-
-        setFuentePerfil(
-          ''
-        );
-
-        setVersionPerfil(
-          ''
-        );
-
-        Alert.alert(
-          'Perfil guardado',
-          'El perfil hospital fue guardado correctamente.\n\nOMS permanece como método activo hasta que el perfil hospital sea activado explícitamente.'
-        );
-
-      } catch (error) {
-
-        console.error(
-          'Error guardando perfil hospital:',
-          error
-        );
-
-        Alert.alert(
-          'Error',
-          'No fue posible guardar el perfil hospital.'
-        );
-
-      } finally {
-
-        setGuardando(
-          false
-        );
-      }
-    };
 
   // ==================================================
-  // GUARDAR PERFIL
-  // ==================================================
-
-  const guardarPerfil =
-    () => {
-
-      if (
-        tablas === null
-      ) {
-
-        Alert.alert(
-          'Sin perfil válido',
-          'Primero seleccione y valide un archivo Excel.'
-        );
-
-        return;
-      }
-
-      if (
-        nombrePerfil.trim() ===
-        ''
-      ) {
-
-        Alert.alert(
-          'Nombre requerido',
-          'Ingrese un nombre para el perfil hospital.'
-        );
-
-        return;
-      }
-
-      if (
-        fuentePerfil.trim() ===
-        ''
-      ) {
-
-        Alert.alert(
-          'Fuente requerida',
-          'Ingrese la institución o fuente responsable de las referencias.'
-        );
-
-        return;
-      }
-
-      if (
-        versionPerfil.trim() ===
-        ''
-      ) {
-
-        Alert.alert(
-          'Versión requerida',
-          'Ingrese una versión para el perfil.'
-        );
-
-        return;
-      }
-
-      if (
-        perfilGuardado !==
-        null
-      ) {
-
-        Alert.alert(
-          'Reemplazar perfil hospital',
-          `Ya existe el perfil "${perfilGuardado.nombre}".\n\nAl reemplazarlo, OMS quedará nuevamente como perfil activo hasta que el nuevo perfil sea activado de forma explícita.`,
-          [
-            {
-              text:
-                'Cancelar',
-
-              style:
-                'cancel',
-            },
-
-            {
-              text:
-                'Reemplazar',
-
-              style:
-                'destructive',
-
-              onPress:
-                () => {
-
-                  void guardarPerfilConfirmado();
-                },
-            },
-          ]
-        );
-
-        return;
-      }
-
-      void guardarPerfilConfirmado();
-    };
-
-  // ==================================================
-  // ACTIVAR PERFIL HOSPITAL
-  // ==================================================
-
-  const ejecutarActivacionHospital =
-    async () => {
-
-      try {
-
-        setProcesandoPerfil(
-          true
-        );
-
-        await activarPerfilHospital(
-          db
-        );
-
-        await cargarConfiguracion();
-
-        Alert.alert(
-          'Perfil hospital activado',
-          'El estimador utilizará ahora las referencias del perfil hospital seleccionado.\n\nSi no existe una coincidencia exacta para los datos ingresados, no se calculará un peso de referencia.'
-        );
-
-      } catch (error) {
-
-        console.error(
-          'Error activando perfil hospital:',
-          error
-        );
-
-        Alert.alert(
-          'Error',
-          'No fue posible activar el perfil hospital.'
-        );
-
-      } finally {
-
-        setProcesandoPerfil(
-          false
-        );
-      }
-    };
-
-  const confirmarActivacionHospital =
-    () => {
-
-      if (
-        perfilGuardado === null
-      ) {
-
-        Alert.alert(
-          'Perfil no disponible',
-          'No existe un perfil hospital válido para activar.'
-        );
-
-        return;
-      }
-
-      Alert.alert(
-        'Activar perfil hospital',
-        `Se utilizará "${perfilGuardado.nombre}" como referencia para estimar el peso.\n\nFuente: ${perfilGuardado.fuente}\nVersión: ${perfilGuardado.version}`,
-        [
-          {
-            text:
-              'Cancelar',
-
-            style:
-              'cancel',
-          },
-
-          {
-            text:
-              'Activar',
-
-            onPress:
-              () => {
-
-                void ejecutarActivacionHospital();
-              },
-          },
-        ]
-      );
-    };
-
-  // ==================================================
-  // RESTAURAR OMS
-  // ==================================================
-
-  const ejecutarRestauracionOMS =
-    async () => {
-
-      try {
-
-        setProcesandoPerfil(
-          true
-        );
-
-        await restaurarPerfilOMS(
-          db
-        );
-
-        await cargarConfiguracion();
-
-        Alert.alert(
-          'OMS restaurado',
-          'Las referencias OMS 2006 + OMS 2007 vuelven a ser el método activo de estimación.'
-        );
-
-      } catch (error) {
-
-        console.error(
-          'Error restaurando OMS:',
-          error
-        );
-
-        Alert.alert(
-          'Error',
-          'No fue posible restaurar el perfil OMS.'
-        );
-
-      } finally {
-
-        setProcesandoPerfil(
-          false
-        );
-      }
-    };
-
-  const confirmarRestauracionOMS =
-    () => {
-
-      Alert.alert(
-        'Restaurar OMS',
-        '¿Desea volver a utilizar las referencias OMS como método de estimación?',
-        [
-          {
-            text:
-              'Cancelar',
-
-            style:
-              'cancel',
-          },
-
-          {
-            text:
-              'Restaurar OMS',
-
-            onPress:
-              () => {
-
-                void ejecutarRestauracionOMS();
-              },
-          },
-        ]
-      );
-    };
-
-  // ==================================================
-  // LIMPIAR
+  // ELIMINAR FUENTE INSTITUCIONAL
   // ==================================================
 
   const limpiarSeleccion =
     () => {
+
+      eliminarPerfilHospitalActivo();
 
       setNombreArchivo(
         null
@@ -866,33 +467,29 @@ export default function ConfiguracionEstimacionScreen() {
         []
       );
 
-      setNombrePerfil(
-        ''
-      );
-
-      setFuentePerfil(
-        ''
-      );
-
-      setVersionPerfil(
-        ''
+      setFuenteActiva(
+        'oms'
       );
     };
+
 
   // ==================================================
   // CONTADORES
   // ==================================================
 
   const totalPesoLongitud =
-    tablas?.pesoLongitud.length ??
+    tablas?.pesoLongitud
+      .length ??
     0;
 
   const totalPesoEstatura =
-    tablas?.pesoEstatura.length ??
+    tablas?.pesoEstatura
+      .length ??
     0;
 
   const totalImcEdad =
-    tablas?.imcEdad.length ??
+    tablas?.imcEdad
+      .length ??
     0;
 
   const totalFilas =
@@ -900,23 +497,6 @@ export default function ConfiguracionEstimacionScreen() {
     totalPesoEstatura +
     totalImcEdad;
 
-  const totalGuardado =
-    perfilGuardado
-      ? (
-          perfilGuardado.tablas
-            .pesoLongitud.length +
-          perfilGuardado.tablas
-            .pesoEstatura.length +
-          perfilGuardado.tablas
-            .imcEdad.length
-        )
-      : 0;
-
-  const hospitalActivo =
-    tipoPerfilActivo ===
-      'hospital' &&
-    perfilGuardado !==
-      null;
 
   // ==================================================
   // INTERFAZ
@@ -933,29 +513,122 @@ export default function ConfiguracionEstimacionScreen() {
         contentContainerStyle={
           styles.contenido
         }
-        keyboardShouldPersistTaps="handled"
       >
 
-        <Text
-          style={
-            styles.titulo
-          }
-        >
-          Configuración de estimación
-        </Text>
+        {/* ======================================== */}
+        {/* TÍTULO */}
+        {/* ======================================== */}
 
-        <Text
+        <View
           style={
-            styles.subtitulo
+            styles.headerClinico
           }
         >
-          Configure las referencias que
-          podrán utilizarse para estimar
-          el peso del paciente.
-        </Text>
+          <Text
+            style={
+              styles.contextoTitulo
+            }
+          >
+            CONFIGURACIÓN
+          </Text>
+
+          <Text
+            style={
+              styles.titulo
+            }
+          >
+            Estimación de peso
+          </Text>
+
+          <Text
+            style={
+              styles.subtitulo
+            }
+          >
+            Selecciona la fuente utilizada para las estimaciones.
+          </Text>
+        </View>
+
 
         {/* ======================================== */}
-        {/* PERFIL ACTIVO */}
+        {/* FUENTE ACTIVA */}
+        {/* ======================================== */}
+
+        <View
+          style={
+            styles.tarjetaEstado
+          }
+        >
+
+          <Text
+            style={
+              styles.estadoEtiqueta
+            }
+          >
+            FUENTE ACTIVA
+          </Text>
+
+          <View
+            style={
+              styles.estadoFila
+            }
+          >
+
+            <View
+              style={
+                styles.estadoIndicador
+              }
+            />
+
+            <View
+              style={
+                styles.estadoInformacion
+              }
+            >
+
+              <Text
+                style={
+                  styles.estadoNombre
+                }
+              >
+                {
+                  fuenteActiva ===
+                    'oms'
+                    ? 'OMS / WHO'
+                    : 'Hospital Regional Rancagua — DEMO'
+                }
+              </Text>
+
+              <Text
+                style={
+                  styles.estadoDetalle
+                }
+              >
+                {
+                  fuenteActiva ===
+                    'oms'
+                    ? 'OMS 2006 + OMS 2007'
+                    : 'Fuente institucional simulada'
+                }
+              </Text>
+
+            </View>
+
+          </View>
+
+          <Text
+            style={
+              styles.estadoNota
+            }
+          >
+            Se utilizará en las próximas estimaciones.
+          </Text>
+
+        </View>
+
+
+        {/* ======================================== */}
+        {/* SELECCIÓN */}
         {/* ======================================== */}
 
         <View
@@ -969,231 +642,253 @@ export default function ConfiguracionEstimacionScreen() {
               styles.tarjetaTitulo
             }
           >
-            Perfil activo
+            Seleccionar fuente
           </Text>
-
-          <View
-            style={
-              styles.perfilActivo
-            }
-          >
-
-            <Text
-              style={
-                styles.indicadorActivo
-              }
-            >
-              ●
-            </Text>
-
-            <View
-              style={
-                styles.perfilInformacion
-              }
-            >
-
-              <Text
-                style={
-                  styles.perfilNombre
-                }
-              >
-                {
-                  hospitalActivo
-                  ? perfilGuardado?.nombre ??
-                    'Perfil hospital'
-                  : 'OMS / WHO'
-                }
-              </Text>
-
-              <Text
-                style={
-                  styles.perfilDetalle
-                }
-              >
-                {
-                  hospitalActivo
-                    ? `Versión ${perfilGuardado.version}`
-                    : 'OMS 2006 + OMS 2007'
-                }
-              </Text>
-
-            </View>
-
-            <Text
-              style={
-                styles.estadoActivo
-              }
-            >
-              ACTIVO
-            </Text>
-
-          </View>
 
           <Text
             style={
               styles.textoSecundario
             }
           >
-            {
-              hospitalActivo
-                ? 'Las estimaciones utilizarán las referencias institucionales del perfil hospital activo.'
-                : 'Las estimaciones utilizarán las referencias OMS predeterminadas de la aplicación.'
-            }
+            Selecciona la referencia activa.
           </Text>
 
-        </View>
 
-        {/* ======================================== */}
-        {/* PERFIL HOSPITAL GUARDADO */}
-        {/* ======================================== */}
+          {/* -------------------------------------- */}
+          {/* OMS */}
+          {/* -------------------------------------- */}
 
-        {perfilGuardado !==
-          null && (
+          <Pressable
+            style={[
+              styles.opcionFuente,
 
-          <View
-            style={
-              styles.perfilGuardadoContainer
+              fuenteActiva ===
+                'oms' &&
+                styles.opcionFuenteActiva,
+            ]}
+            onPress={() =>
+              seleccionarFuente(
+                'oms'
+              )
             }
           >
 
-            <Text
-              style={
-                styles.perfilGuardadoTitulo
-              }
-            >
-              Perfil hospital disponible
-            </Text>
-
-            <Text
-              style={
-                styles.perfilGuardadoNombre
-              }
-            >
-              {perfilGuardado.nombre}
-            </Text>
-
-            <Text
-              style={
-                styles.perfilGuardadoDato
-              }
-            >
-              Fuente: {perfilGuardado.fuente}
-            </Text>
-
-            <Text
-              style={
-                styles.perfilGuardadoDato
-              }
-            >
-              Versión: {perfilGuardado.version}
-            </Text>
-
-            <Text
-              style={
-                styles.perfilGuardadoDato
-              }
-            >
-              Referencias guardadas: {totalGuardado}
-            </Text>
-
             <View
-              style={
-                hospitalActivo
-                  ? styles.estadoPerfilActivo
-                  : styles.estadoDisponible
-              }
+              style={[
+                styles.radioExterior,
+
+                fuenteActiva ===
+                  'oms' &&
+                  styles.radioExteriorActivo,
+              ]}
             >
 
-              <Text
-                style={
-                  hospitalActivo
-                    ? styles.estadoPerfilActivoTexto
-                    : styles.estadoDisponibleTexto
-                }
-              >
-                {
-                  hospitalActivo
-                    ? 'PERFIL HOSPITAL ACTIVO'
-                    : 'GUARDADO — NO ACTIVO'
-                }
-              </Text>
+              {
+                fuenteActiva ===
+                  'oms' && (
+
+                  <View
+                    style={
+                      styles.radioInterior
+                    }
+                  />
+                )
+              }
 
             </View>
 
-            {!hospitalActivo && (
 
-              <Pressable
-                style={[
-                  styles.botonActivar,
+            <View
+              style={
+                styles.opcionContenido
+              }
+            >
 
-                  procesandoPerfil &&
-                    styles.botonDeshabilitado,
-                ]}
-                disabled={
-                  procesandoPerfil
-                }
-                onPress={
-                  confirmarActivacionHospital
-                }
-              >
-
-                {
-                  procesandoPerfil
-                    ? (
-
-                      <ActivityIndicator
-                        color="#FFFFFF"
-                      />
-
-                    )
-                    : (
-
-                      <Text
-                        style={
-                          styles.botonActivarTexto
-                        }
-                      >
-                        ACTIVAR PERFIL HOSPITAL
-                      </Text>
-                    )
-                }
-
-              </Pressable>
-            )}
-
-            {hospitalActivo && (
-
-              <Pressable
-                style={[
-                  styles.botonRestaurar,
-
-                  procesandoPerfil &&
-                    styles.botonDeshabilitado,
-                ]}
-                disabled={
-                  procesandoPerfil
-                }
-                onPress={
-                  confirmarRestauracionOMS
+              <View
+                style={
+                  styles.opcionTituloFila
                 }
               >
 
                 <Text
                   style={
-                    styles.botonRestaurarTexto
+                    styles.opcionTitulo
                   }
                 >
-                  RESTAURAR PERFIL OMS
+                  OMS / WHO
                 </Text>
 
-              </Pressable>
-            )}
+                <View
+                  style={
+                    styles.badgePredeterminado
+                  }
+                >
+                  <Text
+                    style={
+                      styles.badgePredeterminadoTexto
+                    }
+                  >
+                    PREDETERMINADA
+                  </Text>
+                </View>
+
+              </View>
+
+              <Text
+                style={
+                  styles.opcionDescripcion
+                }
+              >
+                Referencias internacionales
+                OMS 2006 y OMS 2007.
+              </Text>
+
+              <Text
+                style={
+                  styles.opcionDisponible
+                }
+              >
+                ✓ Disponible
+              </Text>
+
+            </View>
+
+          </Pressable>
+
+
+          {/* -------------------------------------- */}
+          {/* HOSPITAL */}
+          {/* -------------------------------------- */}
+
+          <Pressable
+            style={[
+              styles.opcionFuente,
+
+              fuenteActiva ===
+                'institucional' &&
+                styles.opcionFuenteActiva,
+
+              !fuenteInstitucionalDisponible &&
+                styles.opcionFuenteDeshabilitada,
+            ]}
+            disabled={
+              !fuenteInstitucionalDisponible
+            }
+            onPress={() =>
+              seleccionarFuente(
+                'institucional'
+              )
+            }
+          >
+
+            <View
+              style={[
+                styles.radioExterior,
+
+                fuenteActiva ===
+                  'institucional' &&
+                  styles.radioExteriorActivo,
+
+                !fuenteInstitucionalDisponible &&
+                  styles.radioDeshabilitado,
+              ]}
+            >
+
+              {
+                fuenteActiva ===
+                  'institucional' && (
+
+                  <View
+                    style={
+                      styles.radioInterior
+                    }
+                  />
+                )
+              }
+
+            </View>
+
+
+            <View
+              style={
+                styles.opcionContenido
+              }
+            >
+
+              <Text
+                style={[
+                  styles.opcionTitulo,
+
+                  !fuenteInstitucionalDisponible &&
+                    styles.textoDeshabilitado,
+                ]}
+              >
+                Hospital Regional Rancagua — DEMO
+              </Text>
+
+              <Text
+                style={[
+                  styles.opcionDescripcion,
+
+                  !fuenteInstitucionalDisponible &&
+                    styles.textoDeshabilitado,
+                ]}
+              >
+                Fuente institucional simulada para
+                demostración del prototipo.
+              </Text>
+
+              {
+                fuenteInstitucionalDisponible
+                  ? (
+
+                    <Text
+                      style={
+                        styles.opcionDisponible
+                      }
+                    >
+                      ✓ Disponible para utilizar
+                    </Text>
+
+                  )
+                  : (
+
+                    <Text
+                      style={
+                        styles.opcionNoDisponible
+                      }
+                    >
+                      Primero cargue un archivo válido
+                    </Text>
+                  )
+              }
+
+            </View>
+
+          </Pressable>
+
+
+          <View
+            style={
+              styles.ayudaCambio
+            }
+          >
+
+            <Text
+              style={
+                styles.ayudaCambioTexto
+              }
+            >
+              Puedes cambiar de fuente sin volver a importar el archivo.
+            </Text>
 
           </View>
-        )}
+
+        </View>
+
 
         {/* ======================================== */}
-        {/* IMPORTAR */}
+        {/* FUENTE INSTITUCIONAL */}
         {/* ======================================== */}
 
         <View
@@ -1207,7 +902,7 @@ export default function ConfiguracionEstimacionScreen() {
               styles.tarjetaTitulo
             }
           >
-            Importar perfil hospital
+            Fuente institucional
           </Text>
 
           <Text
@@ -1215,10 +910,13 @@ export default function ConfiguracionEstimacionScreen() {
               styles.textoSecundario
             }
           >
-            Seleccione un archivo Excel
-            con las tablas institucionales
-            de estimación de peso.
+            Importa el Excel que contiene las tablas institucionales.
           </Text>
+
+
+          {/* -------------------------------------- */}
+          {/* FORMATO */}
+          {/* -------------------------------------- */}
 
           <View
             style={
@@ -1231,58 +929,90 @@ export default function ConfiguracionEstimacionScreen() {
                 styles.formatoTitulo
               }
             >
-              Formato esperado
+              Formato requerido
             </Text>
 
-            <Text
-              style={
-                styles.formatoTexto
-              }
-            >
-              Hoja: peso_longitud
-            </Text>
 
-            <Text
+            <View
               style={
-                styles.formatoDetalle
+                styles.formatoFila
               }
             >
-              sexo | longitud_cm | peso_kg
-            </Text>
 
-            <Text
-              style={
-                styles.formatoTexto
-              }
-            >
-              Hoja: peso_estatura
-            </Text>
+              <Text
+                style={
+                  styles.formatoNombre
+                }
+              >
+                peso_longitud
+              </Text>
 
-            <Text
-              style={
-                styles.formatoDetalle
-              }
-            >
-              sexo | estatura_cm | peso_kg
-            </Text>
+              <Text
+                style={
+                  styles.formatoDetalle
+                }
+              >
+                sexo · longitud_cm · peso_kg
+              </Text>
 
-            <Text
-              style={
-                styles.formatoTexto
-              }
-            >
-              Hoja: imc_edad
-            </Text>
+            </View>
 
-            <Text
+
+            <View
               style={
-                styles.formatoDetalle
+                styles.formatoFila
               }
             >
-              sexo | edad_meses | imc
-            </Text>
+
+              <Text
+                style={
+                  styles.formatoNombre
+                }
+              >
+                peso_estatura
+              </Text>
+
+              <Text
+                style={
+                  styles.formatoDetalle
+                }
+              >
+                sexo · estatura_cm · peso_kg
+              </Text>
+
+            </View>
+
+
+            <View
+              style={
+                styles.formatoFila
+              }
+            >
+
+              <Text
+                style={
+                  styles.formatoNombre
+                }
+              >
+                imc_edad
+              </Text>
+
+              <Text
+                style={
+                  styles.formatoDetalle
+                }
+              >
+                sexo · edad_meses · imc
+              </Text>
+
+            </View>
 
           </View>
+
+
+          {/* -------------------------------------- */}
+          {/* BOTÓN ARCHIVO */}
+          {/* -------------------------------------- */}
 
           <Pressable
             style={[
@@ -1303,9 +1033,25 @@ export default function ConfiguracionEstimacionScreen() {
               cargando
                 ? (
 
-                  <ActivityIndicator
-                    color="#FFFFFF"
-                  />
+                  <View
+                    style={
+                      styles.botonCargandoFila
+                    }
+                  >
+
+                    <ActivityIndicator
+                      color="#FFFFFF"
+                    />
+
+                    <Text
+                      style={
+                        styles.botonCargandoTexto
+                      }
+                    >
+                      Validando archivo...
+                    </Text>
+
+                  </View>
 
                 )
                 : (
@@ -1315,7 +1061,11 @@ export default function ConfiguracionEstimacionScreen() {
                       styles.botonImportarTexto
                     }
                   >
-                    SELECCIONAR ARCHIVO EXCEL
+                    {
+                      fuenteInstitucionalDisponible
+                        ? 'CAMBIAR ARCHIVO EXCEL'
+                        : 'SELECCIONAR ARCHIVO EXCEL'
+                    }
                   </Text>
                 )
             }
@@ -1324,321 +1074,269 @@ export default function ConfiguracionEstimacionScreen() {
 
         </View>
 
+
         {/* ======================================== */}
         {/* ARCHIVO */}
         {/* ======================================== */}
 
-        {nombreArchivo !==
-          null && (
+        {
+          nombreArchivo !==
+            null && (
 
-          <View
-            style={
-              styles.tarjeta
-            }
-          >
-
-            <Text
+            <View
               style={
-                styles.tarjetaTitulo
+                styles.tarjetaArchivo
               }
             >
-              Archivo seleccionado
-            </Text>
 
-            <Text
-              style={
-                styles.nombreArchivo
+              <Text
+                style={
+                  styles.archivoEtiqueta
+                }
+              >
+                ARCHIVO SELECCIONADO
+              </Text>
+
+              <Text
+                style={
+                  styles.nombreArchivo
+                }
+              >
+                {nombreArchivo}
+              </Text>
+
+              {
+                fuenteInstitucionalDisponible && (
+
+                  <Text
+                    style={
+                      styles.archivoEstadoValido
+                    }
+                  >
+                    ✓ Archivo validado correctamente
+                  </Text>
+                )
               }
-            >
-              {nombreArchivo}
-            </Text>
 
-          </View>
-        )}
+            </View>
+          )
+        }
+
 
         {/* ======================================== */}
         {/* ERRORES */}
         {/* ======================================== */}
 
-        {errores.length >
-          0 && (
+        {
+          errores.length >
+            0 && (
 
-          <View
-            style={
-              styles.errorContainer
-            }
-          >
-
-            <Text
+            <View
               style={
-                styles.errorTitulo
+                styles.errorContainer
               }
             >
-              ⚠ ARCHIVO NO VÁLIDO
-            </Text>
 
-            <Text
-              style={
-                styles.errorDescripcion
+              <Text
+                style={
+                  styles.errorTitulo
+                }
+              >
+                ⚠ Archivo no válido
+              </Text>
+
+              <Text
+                style={
+                  styles.errorDescripcion
+                }
+              >
+                La fuente institucional no puede
+                utilizarse:
+              </Text>
+
+              {
+                errores.map(
+                  (
+                    error,
+                    indice
+                  ) => (
+
+                    <Text
+                      key={
+                        `${error}-${indice}`
+                      }
+                      style={
+                        styles.errorTexto
+                      }
+                    >
+                      • {error}
+                    </Text>
+                  )
+                )
               }
-            >
-              El perfil no puede utilizarse
-              porque se encontraron los
-              siguientes problemas:
-            </Text>
 
-            {errores.map(
-              (
-                error,
-                indice
-              ) => (
+            </View>
+          )
+        }
 
-                <Text
-                  key={
-                    `${error}-${indice}`
-                  }
-                  style={
-                    styles.errorTexto
-                  }
-                >
-                  • {error}
-                </Text>
-              )
-            )}
-
-          </View>
-        )}
 
         {/* ======================================== */}
         {/* ARCHIVO VÁLIDO */}
         {/* ======================================== */}
 
-        {tablas !==
-          null && (
-
-          <View
-            style={
-              styles.exitoContainer
-            }
-          >
-
-            <Text
-              style={
-                styles.exitoTitulo
-              }
-            >
-              ✓ ARCHIVO VALIDADO
-            </Text>
-
-            <Text
-              style={
-                styles.exitoDescripcion
-              }
-            >
-              El archivo cumple con la
-              estructura requerida.
-            </Text>
+        {
+          fuenteInstitucionalDisponible &&
+          tablas !== null && (
 
             <View
               style={
-                styles.resumenContainer
+                styles.exitoContainer
               }
             >
 
-              <FilaResumen
-                nombre="Peso / longitud"
-                cantidad={
-                  totalPesoLongitud
+              <Text
+                style={
+                  styles.exitoTitulo
                 }
-              />
+              >
+                ✓ Fuente institucional disponible
+              </Text>
 
-              <FilaResumen
-                nombre="Peso / estatura"
-                cantidad={
-                  totalPesoEstatura
+              <Text
+                style={
+                  styles.exitoDescripcion
                 }
-              />
+              >
+                El archivo fue validado y ya puede utilizarse.
+              </Text>
 
-              <FilaResumen
-                nombre="IMC / edad"
-                cantidad={
-                  totalImcEdad
-                }
-              />
 
               <View
                 style={
-                  styles.separador
-                }
-              />
-
-              <FilaResumen
-                nombre="Total"
-                cantidad={
-                  totalFilas
-                }
-                destacado
-              />
-
-            </View>
-
-            <View
-              style={
-                styles.formularioPerfil
-              }
-            >
-
-              <Text
-                style={
-                  styles.formularioTitulo
+                  styles.resumenContainer
                 }
               >
-                Datos del perfil
-              </Text>
 
-              <Text
-                style={
-                  styles.label
-                }
-              >
-                Nombre
-              </Text>
+                <FilaResumen
+                  nombre="Peso / longitud"
+                  cantidad={
+                    totalPesoLongitud
+                  }
+                />
 
-              <TextInput
-                style={
-                  styles.input
-                }
-                value={
-                  nombrePerfil
-                }
-                onChangeText={
-                  setNombrePerfil
-                }
-                placeholder="Ej: Hospital FRZ"
-              />
+                <FilaResumen
+                  nombre="Peso / estatura"
+                  cantidad={
+                    totalPesoEstatura
+                  }
+                />
 
-              <Text
-                style={
-                  styles.label
-                }
-              >
-                Fuente / institución
-              </Text>
+                <FilaResumen
+                  nombre="IMC / edad"
+                  cantidad={
+                    totalImcEdad
+                  }
+                />
 
-              <TextInput
-                style={
-                  styles.input
-                }
-                value={
-                  fuentePerfil
-                }
-                onChangeText={
-                  setFuentePerfil
-                }
-                placeholder="Ej: Hospital..."
-              />
 
-              <Text
-                style={
-                  styles.label
-                }
-              >
-                Versión
-              </Text>
+                <View
+                  style={
+                    styles.separador
+                  }
+                />
 
-              <TextInput
-                style={
-                  styles.input
-                }
-                value={
-                  versionPerfil
-                }
-                onChangeText={
-                  setVersionPerfil
-                }
-                placeholder="Ej: 2026"
-              />
 
-            </View>
+                <FilaResumen
+                  nombre="Total"
+                  cantidad={
+                    totalFilas
+                  }
+                  destacado
+                />
 
-            <Pressable
-              style={[
-                styles.botonGuardar,
+              </View>
 
-                guardando &&
-                  styles.botonDeshabilitado,
-              ]}
-              disabled={
-                guardando
-              }
-              onPress={
-                guardarPerfil
-              }
-            >
 
               {
-                guardando
+                fuenteActiva ===
+                  'institucional'
                   ? (
 
-                    <ActivityIndicator
-                      color="#FFFFFF"
-                    />
+                    <View
+                      style={
+                        styles.fuenteActivaConfirmacion
+                      }
+                    >
+
+                      <Text
+                        style={
+                          styles.fuenteActivaConfirmacionTexto
+                        }
+                      >
+                        ✓ Esta fuente está activa
+                      </Text>
+
+                    </View>
 
                   )
                   : (
 
-                    <Text
+                    <Pressable
                       style={
-                        styles.botonGuardarTexto
+                        styles.botonActivar
+                      }
+                      onPress={() =>
+                        seleccionarFuente(
+                          'institucional'
+                        )
                       }
                     >
-                      GUARDAR PERFIL HOSPITAL
-                    </Text>
+
+                      <Text
+                        style={
+                          styles.botonActivarTexto
+                        }
+                      >
+                        USAR FUENTE INSTITUCIONAL
+                      </Text>
+
+                    </Pressable>
                   )
               }
 
+            </View>
+          )
+        }
+
+
+        {/* ======================================== */}
+        {/* ELIMINAR */}
+        {/* ======================================== */}
+
+        {
+          fuenteInstitucionalDisponible && (
+
+            <Pressable
+              style={
+                styles.botonLimpiar
+              }
+              onPress={
+                limpiarSeleccion
+              }
+            >
+
+              <Text
+                style={
+                  styles.botonLimpiarTexto
+                }
+              >
+                ELIMINAR FUENTE INSTITUCIONAL
+              </Text>
+
             </Pressable>
+          )
+        }
 
-            <Text
-              style={
-                styles.exitoNota
-              }
-            >
-              Guardar o reemplazar un
-              perfil deja OMS activo hasta
-              que el nuevo perfil hospital
-              sea activado explícitamente.
-            </Text>
-
-          </View>
-        )}
-
-        {/* ======================================== */}
-        {/* LIMPIAR */}
-        {/* ======================================== */}
-
-        {nombreArchivo !==
-          null && (
-
-          <Pressable
-            style={
-              styles.botonLimpiar
-            }
-            onPress={
-              limpiarSeleccion
-            }
-          >
-
-            <Text
-              style={
-                styles.botonLimpiarTexto
-              }
-            >
-              LIMPIAR SELECCIÓN
-            </Text>
-
-          </Pressable>
-        )}
 
         {/* ======================================== */}
         {/* VOLVER */}
@@ -1669,20 +1367,30 @@ export default function ConfiguracionEstimacionScreen() {
   );
 }
 
+
 // ==================================================
 // FILA DE RESUMEN
 // ==================================================
 
 interface FilaResumenProps {
-  nombre: string;
-  cantidad: number;
-  destacado?: boolean;
+
+  nombre:
+    string;
+
+  cantidad:
+    number;
+
+  destacado?:
+    boolean;
 }
 
+
 function FilaResumen({
+
   nombre,
   cantidad,
   destacado = false,
+
 }: FilaResumenProps) {
 
   return (
@@ -1716,6 +1424,7 @@ function FilaResumen({
   );
 }
 
+
 // ==================================================
 // ESTILOS
 // ==================================================
@@ -1726,214 +1435,323 @@ const styles =
     container: {
       flex: 1,
       backgroundColor:
-        '#F5F7FA',
+        '#EEF2F6',
     },
 
     contenido: {
-      paddingHorizontal: 24,
-      paddingTop: 60,
-      paddingBottom: 40,
+      paddingHorizontal: 18,
+      paddingTop: 28,
+      paddingBottom: 48,
+    },
+
+    // ==================================================
+    // ENCABEZADO
+    // ==================================================
+
+    headerClinico: {
+      backgroundColor:
+        '#0F4C81',
+      borderRadius: 18,
+      paddingHorizontal: 18,
+      paddingVertical: 18,
+      marginBottom: 14,
+    },
+
+    contextoTitulo: {
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 1.4,
+      color: '#CFE4F7',
+      marginBottom: 5,
     },
 
     titulo: {
-      fontSize: 28,
-      fontWeight: '700',
+      fontSize: 27,
+      fontWeight: '800',
+      color: '#FFFFFF',
+      marginBottom: 5,
     },
 
     subtitulo: {
-      fontSize: 15,
-      lineHeight: 21,
-      color: '#666666',
-      marginTop: 8,
-      marginBottom: 24,
+      fontSize: 12,
+      lineHeight: 17,
+      color: '#DCEAF6',
+      maxWidth: '92%',
     },
+
+    // ==================================================
+    // TARJETAS
+    // ==================================================
 
     tarjeta: {
       backgroundColor:
         '#FFFFFF',
-      borderRadius: 14,
-      padding: 18,
-      marginBottom: 16,
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 14,
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
     },
 
     tarjetaTitulo: {
-      fontSize: 19,
-      fontWeight: '700',
-      marginBottom: 10,
+      fontSize: 17,
+      fontWeight: '800',
+      color: '#17202A',
+      marginBottom: 5,
     },
 
     textoSecundario: {
-      fontSize: 14,
-      lineHeight: 20,
-      color: '#666666',
+      fontSize: 11,
+      lineHeight: 16,
+      color: '#667085',
     },
 
-    perfilActivo: {
+    // ==================================================
+    // FUENTE ACTIVA
+    // ==================================================
+
+    tarjetaEstado: {
+      backgroundColor:
+        '#FFFFFF',
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#1565C0',
+      borderRadius: 16,
+      padding: 14,
+      marginBottom: 14,
+    },
+
+    estadoEtiqueta: {
+      fontSize: 9,
+      fontWeight: '800',
+      letterSpacing: 0.7,
+      color: '#1565C0',
+      marginBottom: 9,
+    },
+
+    estadoFila: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginBottom: 12,
     },
 
-    indicadorActivo: {
-      fontSize: 19,
-      color: '#2E7D32',
+    estadoIndicador: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor:
+        '#1F7A4D',
       marginRight: 10,
     },
 
-    perfilInformacion: {
+    estadoInformacion: {
       flex: 1,
     },
 
-    perfilNombre: {
+    estadoNombre: {
       fontSize: 17,
-      fontWeight: '700',
+      fontWeight: '800',
+      color: '#17202A',
     },
 
-    perfilDetalle: {
-      fontSize: 13,
-      color: '#666666',
+    estadoDetalle: {
+      fontSize: 10,
+      color: '#667085',
       marginTop: 2,
     },
 
-    estadoActivo: {
-      fontSize: 11,
-      fontWeight: '700',
-      color: '#1B5E20',
-      backgroundColor:
-        '#E8F5E9',
-      borderRadius: 6,
-      paddingHorizontal: 8,
-      paddingVertical: 5,
+    estadoNota: {
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#667085',
+      marginTop: 10,
     },
 
-    perfilGuardadoContainer: {
-      backgroundColor:
-        '#E8F1FB',
+    // ==================================================
+    // OPCIONES
+    // ==================================================
+
+    opcionFuente: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
       borderWidth: 1,
       borderColor:
-        '#B8D4F0',
-      borderRadius: 14,
-      padding: 18,
-      marginBottom: 16,
-    },
-
-    perfilGuardadoTitulo: {
-      fontSize: 15,
-      fontWeight: '700',
-      color: '#1565C0',
-    },
-
-    perfilGuardadoNombre: {
-      fontSize: 20,
-      fontWeight: '700',
-      marginTop: 8,
-    },
-
-    perfilGuardadoDato: {
-      fontSize: 13,
-      color: '#555555',
-      marginTop: 5,
-    },
-
-    estadoDisponible: {
-      alignSelf: 'flex-start',
-      backgroundColor:
-        '#FFF3CD',
-      borderRadius: 6,
-      paddingHorizontal: 8,
-      paddingVertical: 6,
-      marginTop: 12,
-    },
-
-    estadoDisponibleTexto: {
-      fontSize: 11,
-      fontWeight: '700',
-      color: '#664D03',
-    },
-
-    estadoPerfilActivo: {
-      alignSelf: 'flex-start',
-      backgroundColor:
-        '#E8F5E9',
-      borderRadius: 6,
-      paddingHorizontal: 8,
-      paddingVertical: 6,
-      marginTop: 12,
-    },
-
-    estadoPerfilActivoTexto: {
-      fontSize: 11,
-      fontWeight: '700',
-      color: '#1B5E20',
-    },
-
-    botonActivar: {
-      backgroundColor:
-        '#2E7D32',
-      borderRadius: 10,
-      paddingVertical: 14,
-      alignItems: 'center',
-      marginTop: 14,
-    },
-
-    botonActivarTexto: {
-      color: '#FFFFFF',
-      fontSize: 14,
-      fontWeight: '700',
-    },
-
-    botonRestaurar: {
-      borderWidth: 1,
-      borderColor:
-        '#1565C0',
-      borderRadius: 10,
-      paddingVertical: 14,
-      alignItems: 'center',
-      marginTop: 14,
+        '#DCE3EA',
+      borderRadius: 12,
+      padding: 12,
+      marginTop: 10,
       backgroundColor:
         '#FFFFFF',
     },
 
-    botonRestaurarTexto: {
-      color: '#1565C0',
-      fontSize: 14,
-      fontWeight: '700',
+    opcionFuenteActiva: {
+      borderWidth: 2,
+      borderColor:
+        '#1565C0',
+      backgroundColor:
+        '#F4F9FE',
     },
+
+    opcionFuenteDeshabilitada: {
+      backgroundColor:
+        '#F8FAFC',
+      opacity: 0.6,
+    },
+
+    radioExterior: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor:
+        '#98A2B3',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 10,
+      marginTop: 1,
+    },
+
+    radioExteriorActivo: {
+      borderColor:
+        '#1565C0',
+    },
+
+    radioInterior: {
+      width: 9,
+      height: 9,
+      borderRadius: 5,
+      backgroundColor:
+        '#1565C0',
+    },
+
+    radioDeshabilitado: {
+      borderColor:
+        '#D0D5DD',
+    },
+
+    opcionContenido: {
+      flex: 1,
+    },
+
+    opcionTituloFila: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+    },
+
+    opcionTitulo: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: '#17202A',
+    },
+
+    opcionDescripcion: {
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#667085',
+      marginTop: 3,
+    },
+
+    opcionDisponible: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: '#1F7A4D',
+      marginTop: 6,
+    },
+
+    opcionNoDisponible: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: '#7A5700',
+      marginTop: 6,
+    },
+
+    textoDeshabilitado: {
+      color: '#98A2B3',
+    },
+
+    badgePredeterminado: {
+      backgroundColor:
+        '#E6F0FA',
+      borderRadius: 20,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      marginLeft: 7,
+    },
+
+    badgePredeterminadoTexto: {
+      fontSize: 8,
+      fontWeight: '800',
+      color: '#1565C0',
+    },
+
+    ayudaCambio: {
+      backgroundColor:
+        '#F8FAFC',
+      borderRadius: 8,
+      padding: 9,
+      marginTop: 10,
+    },
+
+    ayudaCambioTexto: {
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#667085',
+    },
+
+    // ==================================================
+    // FORMATO
+    // ==================================================
 
     formatoContainer: {
       backgroundColor:
-        '#F5F7FA',
+        '#F8FAFC',
       borderRadius: 10,
-      padding: 14,
-      marginTop: 16,
+      padding: 11,
+      marginTop: 12,
+      borderLeftWidth: 3,
+      borderLeftColor:
+        '#9EBAD3',
     },
 
     formatoTitulo: {
-      fontSize: 14,
-      fontWeight: '700',
-      marginBottom: 10,
+      fontSize: 12,
+      fontWeight: '800',
+      color: '#344054',
+      marginBottom: 4,
     },
 
-    formatoTexto: {
-      fontSize: 13,
-      fontWeight: '700',
-      marginTop: 7,
+    formatoFila: {
+      paddingVertical: 5,
+    },
+
+    formatoNombre: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#344054',
     },
 
     formatoDetalle: {
-      fontSize: 12,
-      color: '#666666',
-      marginTop: 2,
+      fontSize: 9,
+      color: '#667085',
+      marginTop: 1,
     },
+
+    // ==================================================
+    // IMPORTAR
+    // ==================================================
 
     botonImportar: {
       backgroundColor:
-        '#1565C0',
-      borderRadius: 10,
-      paddingVertical: 15,
+        '#0F4C81',
+      borderRadius: 11,
+      paddingVertical: 13,
       paddingHorizontal: 12,
       alignItems: 'center',
-      marginTop: 18,
+      marginTop: 14,
     },
 
     botonDeshabilitado: {
@@ -1942,191 +1760,242 @@ const styles =
 
     botonImportarTexto: {
       color: '#FFFFFF',
-      fontSize: 14,
-      fontWeight: '700',
+      fontSize: 11,
+      fontWeight: '800',
       textAlign: 'center',
+      letterSpacing: 0.3,
+    },
+
+    botonCargandoFila: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    botonCargandoTexto: {
+      color: '#FFFFFF',
+      fontSize: 11,
+      fontWeight: '800',
+      marginLeft: 8,
+    },
+
+    // ==================================================
+    // ARCHIVO
+    // ==================================================
+
+    tarjetaArchivo: {
+      backgroundColor:
+        '#FFFFFF',
+      borderRadius: 14,
+      padding: 13,
+      marginBottom: 14,
+      borderWidth: 1,
+      borderColor:
+        '#DCE3EA',
+    },
+
+    archivoEtiqueta: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: '#667085',
+      letterSpacing: 0.5,
+      marginBottom: 5,
     },
 
     nombreArchivo: {
-      fontSize: 15,
-      fontWeight: '600',
-      color: '#333333',
-    },
-
-    errorContainer: {
-      backgroundColor:
-        '#FDECEC',
-      borderWidth: 1,
-      borderColor:
-        '#F5B7B1',
-      borderRadius: 14,
-      padding: 18,
-      marginBottom: 16,
-    },
-
-    errorTitulo: {
-      fontSize: 17,
+      fontSize: 13,
       fontWeight: '700',
-      color: '#842029',
+      color: '#17202A',
     },
 
-    errorDescripcion: {
-      fontSize: 13,
-      lineHeight: 19,
-      color: '#842029',
-      marginTop: 7,
-      marginBottom: 8,
-    },
-
-    errorTexto: {
-      fontSize: 13,
-      lineHeight: 19,
-      color: '#842029',
-      marginTop: 4,
-    },
-
-    exitoContainer: {
-      backgroundColor:
-        '#E8F5E9',
-      borderWidth: 1,
-      borderColor:
-        '#A5D6A7',
-      borderRadius: 14,
-      padding: 18,
-      marginBottom: 16,
-    },
-
-    exitoTitulo: {
-      fontSize: 17,
+    archivoEstadoValido: {
+      fontSize: 10,
       fontWeight: '700',
-      color: '#1B5E20',
-    },
-
-    exitoDescripcion: {
-      fontSize: 13,
-      lineHeight: 19,
-      color: '#1B5E20',
+      color: '#1F7A4D',
       marginTop: 6,
     },
 
-    exitoNota: {
-      fontSize: 12,
-      lineHeight: 18,
-      color: '#1B5E20',
-      marginTop: 14,
+    // ==================================================
+    // ERROR
+    // ==================================================
+
+    errorContainer: {
+      backgroundColor:
+        '#FFF1F0',
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#B42318',
+      borderRadius: 14,
+      padding: 13,
+      marginBottom: 14,
     },
+
+    errorTitulo: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: '#9A2C25',
+    },
+
+    errorDescripcion: {
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#9A2C25',
+      marginTop: 5,
+      marginBottom: 5,
+    },
+
+    errorTexto: {
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#9A2C25',
+      marginTop: 2,
+    },
+
+    // ==================================================
+    // ÉXITO
+    // ==================================================
+
+    exitoContainer: {
+      backgroundColor:
+        '#F3FBF6',
+      borderLeftWidth: 4,
+      borderLeftColor:
+        '#1F7A4D',
+      borderRadius: 14,
+      padding: 13,
+      marginBottom: 14,
+    },
+
+    exitoTitulo: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: '#1F6B43',
+    },
+
+    exitoDescripcion: {
+      fontSize: 10,
+      lineHeight: 15,
+      color: '#2F6B4A',
+      marginTop: 4,
+    },
+
+    // ==================================================
+    // RESUMEN
+    // ==================================================
 
     resumenContainer: {
       backgroundColor:
         '#FFFFFF',
       borderRadius: 10,
-      padding: 14,
-      marginTop: 14,
+      padding: 10,
+      marginTop: 10,
+      borderWidth: 1,
+      borderColor:
+        '#E3E8EE',
     },
 
     filaResumen: {
       flexDirection: 'row',
-      justifyContent:
-        'space-between',
+      justifyContent: 'space-between',
       alignItems: 'center',
-      paddingVertical: 6,
+      paddingVertical: 4,
     },
 
     resumenNombre: {
-      fontSize: 14,
-      color: '#555555',
+      fontSize: 10,
+      color: '#667085',
     },
 
     resumenCantidad: {
-      fontSize: 14,
-      fontWeight: '600',
+      fontSize: 10,
+      fontWeight: '700',
+      color: '#344054',
     },
 
     resumenNombreDestacado: {
-      fontSize: 15,
-      fontWeight: '700',
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#17202A',
     },
 
     resumenCantidadDestacada: {
-      fontSize: 15,
-      fontWeight: '700',
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#17202A',
     },
 
     separador: {
       borderTopWidth: 1,
       borderTopColor:
-        '#DDDDDD',
-      marginVertical: 5,
+        '#E7EBEF',
+      marginVertical: 4,
     },
 
-    formularioPerfil: {
-      marginTop: 18,
-    },
+    // ==================================================
+    // ACTIVACIÓN
+    // ==================================================
 
-    formularioTitulo: {
-      fontSize: 16,
-      fontWeight: '700',
-      marginBottom: 12,
-    },
-
-    label: {
-      fontSize: 13,
-      fontWeight: '600',
-      marginTop: 10,
-      marginBottom: 5,
-    },
-
-    input: {
+    botonActivar: {
       backgroundColor:
-        '#FFFFFF',
-      borderWidth: 1,
-      borderColor:
-        '#B8C0CC',
-      borderRadius: 9,
-      paddingHorizontal: 12,
-      paddingVertical: 11,
-      fontSize: 15,
-    },
-
-    botonGuardar: {
-      backgroundColor:
-        '#2E7D32',
+        '#1F7A4D',
       borderRadius: 10,
-      paddingVertical: 15,
+      paddingVertical: 12,
       alignItems: 'center',
-      marginTop: 18,
+      marginTop: 12,
     },
 
-    botonGuardarTexto: {
+    botonActivarTexto: {
       color: '#FFFFFF',
-      fontSize: 14,
-      fontWeight: '700',
+      fontSize: 11,
+      fontWeight: '800',
     },
+
+    fuenteActivaConfirmacion: {
+      backgroundColor:
+        '#DFF3E7',
+      borderRadius: 10,
+      paddingVertical: 10,
+      paddingHorizontal: 10,
+      alignItems: 'center',
+      marginTop: 12,
+    },
+
+    fuenteActivaConfirmacionTexto: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#1F6B43',
+    },
+
+    // ==================================================
+    // BOTONES INFERIORES
+    // ==================================================
 
     botonLimpiar: {
       borderWidth: 1,
       borderColor:
-        '#B00020',
+        '#D8AAA6',
       borderRadius: 10,
-      paddingVertical: 14,
+      paddingVertical: 12,
       alignItems: 'center',
-      marginBottom: 10,
+      marginBottom: 7,
+      backgroundColor:
+        '#FFF9F8',
     },
 
     botonLimpiarTexto: {
-      color: '#B00020',
-      fontSize: 14,
-      fontWeight: '700',
+      color: '#9A2C25',
+      fontSize: 10,
+      fontWeight: '800',
     },
 
     botonVolver: {
-      paddingVertical: 18,
+      paddingVertical: 14,
       alignItems: 'center',
     },
 
     botonVolverTexto: {
-      color: '#1565C0',
-      fontSize: 15,
+      color: '#344054',
+      fontSize: 12,
       fontWeight: '700',
     },
   });
